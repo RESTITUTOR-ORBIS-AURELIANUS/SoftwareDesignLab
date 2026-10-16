@@ -44,7 +44,7 @@ export class ShapeFactory {
     Guard.keys(input, ['type', 'id', 'geometry', 'style', 'parentId'], ['type', 'id', 'geometry']);
     const definition = this.definition(Guard.string(input.type, 'type'));
     Guard.keys(input.geometry, definition.fields, definition.fields);
-    const style = input.style ?? {};
+    const style = input.style === undefined ? {} : input.style;
     Guard.keys(style, definition.optionalStyle ? [definition.optionalStyle] : []);
     const shape = definition.create(input.id, input.geometry);
     for (const [key, value] of Object.entries(style)) shape.set(key, value);
