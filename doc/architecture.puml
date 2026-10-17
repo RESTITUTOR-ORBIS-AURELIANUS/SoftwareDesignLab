@@ -1,0 +1,29 @@
+@startuml
+!pragma layout smetana
+top to bottom direction
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #475569
+skinparam componentBackgroundColor #EFF6FF
+skinparam componentBorderColor #475569
+skinparam nodesep 55
+skinparam ranksep 45
+
+component "src/bootstrap\nmain.ts" as BOOT
+component "src/cli\nREPL / Parser / Presenter" as CLI
+component "src/application\nEditorApi / Session\nCommands / History\nPorts / DTOs" as APP
+component "src/infrastructure\nLocalDocumentStore\nXmlSvgCodec" as INFRA
+component "src/domain\nSvgDocument / Shape / Group\nShapeFactory" as DOMAIN
+
+BOOT --> CLI
+BOOT --> APP
+BOOT --> INFRA
+BOOT --> DOMAIN
+CLI --> APP
+APP --> DOMAIN
+INFRA ..> APP : implements ports\nuses DTOs
+INFRA --> DOMAIN
+@enduml
