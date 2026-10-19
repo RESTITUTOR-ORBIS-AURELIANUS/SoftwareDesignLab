@@ -61,4 +61,4 @@ npm run check
 - [应用 API 与错误约定](doc/API.md)
 - [作业原文](phase_cli_1.md)
 
-代码和文档仅提交到本地 Git，未配置远程，也未创建 `final` 标签。
+远程仓库：[SoftwareDesignLab](https://github.com/RESTITUTOR-ORBIS-AURELIANUS/SoftwareDesignLab)。代码和文档通过 Git 分阶段管理；`final` 标签将在最终版本确定后创建。

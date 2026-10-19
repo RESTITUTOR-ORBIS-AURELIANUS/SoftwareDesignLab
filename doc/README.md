@@ -123,7 +123,7 @@ CLI 按 schema 查找参数属于读取工厂元数据，不再维护另一套�
 | `b421b41` | 接入 CLI，增加作业示例回放与交互测试 |
 | `1368c8b` | 补充第一版运行说明、验证结果与 SVG 支持边界 |
 
-当前仅使用本地 Git，尚未推送远程或创建 `final` 标签；这两项仍属于最终提交前需要完成的工作。
+远程仓库为 [SoftwareDesignLab](https://github.com/RESTITUTOR-ORBIS-AURELIANUS/SoftwareDesignLab)，保留上述分阶段开发历史。`final` 标签仍需在最终版本确定后创建。
 
 ## 一致性自查
 
