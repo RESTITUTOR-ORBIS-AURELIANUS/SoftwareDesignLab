@@ -7,6 +7,10 @@ export class Group extends Shape {
   constructor(id: string) { super(id); }
   get type(): string { return 'g'; }
   override get children(): readonly Shape[] { return [...this.#children]; }
+  override normalizeTransform(): void { /* The decoder applies the composed transform to each leaf once. */ }
+  override movementMessage(dx: number, dy: number, undo = false): string {
+    return `${this.label} moved${undo ? ' back' : ''} by (${dx},${dy})`;
+  }
   insert(shape: Shape, index = this.#children.length): void {
     if (shape === this || shape.children.some(child => this.isWithin(child))) Guard.invalid('cyclic shape tree');
     if (this.#children.includes(shape)) Guard.invalid('shape already attached');

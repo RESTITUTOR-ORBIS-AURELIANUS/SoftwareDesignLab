@@ -1,6 +1,6 @@
 # SVG 编辑器应用 API（Phase 1 第一版）
 
-版本：0.1；日期：2026-10-16；状态：第一版已实现，采用下列已标注的项目设计约定。
+版本：0.1；日期：2026-10-19；状态：第一版已实现，采用下列已标注的项目设计约定。
 
 依据：[作业要求](../phase_cli_1.md)第 2～5 节；架构与依赖规则见 [README](README.md)。
 
@@ -71,7 +71,7 @@
 
 | 类型 | 字段 |
 |---|---|
-| `DocumentInfo` | `width`、`height`、`sourcePath: string 或 null`、`elementCount`（全部图形与 g 的数量，不含 svg 根） |
+| `DocumentInfo` | `width`、`height`、`sourcePath: string 或 null`（默认保存路径）、`elementCount`（全部图形与 g 的数量，不含 svg 根）、`viewBox: readonly number[]`（四个数）、`presentation: Attributes`（根节点呈现属性） |
 | `ShapeView` | `id`、`type`、`parentId: string 或 null`、`attributes`、`children: ShapeView[]`、`summary: string`；叶子的 children 为空，summary 由图形对象多态生成 |
 | `DocumentView` | `DocumentInfo` 的全部字段及 `children: ShapeView[]` |
 | `ChangeReceipt` | `command`（CLI 命令名）、`affectedIds: string[]`（实际修改、创建或删除的节点 id，去重） |
@@ -96,9 +96,9 @@
 
 - `init`：新建空画布并替换当前文档，默认 800×600，路径为 `null`。设计：单独提供 width 时 height 默认为 600。
 - `read`：读取 SVG 为当前文档，成功后记录路径。设计：相对路径以启动 CLI 的工作目录为基准，内部记录绝对路径。
-- `save`：省略 path 时使用 `sourcePath`；新建且从未成功保存的文档必须提供路径。设计：显式保存成功后更新 `sourcePath`，之后无参数 save 使用该路径。
+- `save`：省略 path 时使用读入路径 `sourcePath`。显式 `save b.svg` 保存副本，不改变已有默认路径；返回的 `sourcePath` 仍是默认路径，成功消息说明本次实际写入位置。新建且从未成功保存的文档必须提供路径，第一次成功保存建立默认路径（新建文档的补充约定）。`read` 替换默认路径，`init` 清空；失败不改变路径。
 - `getCanvas`：只读查询，不锁定、不清空历史。
-- `resizeCanvas`：只修改画布，不缩放图形。设计：同时将导出的 `viewBox` 设为 `0 0 width height`；CLI 只接受 0 个或 2 个参数。
+- `resizeCanvas`：不修改图形几何。默认坐标系的 `viewBox` 随画布更新为 `0 0 width height`；导入了不同的显式 viewBox 时保留该坐标系（改变 viewport 尺寸可能改变浏览器显示比例）。CLI 只接受 0 个或 2 个参数。
 - 成功的 `init/read/save/resizeCanvas` 都建立历史屏障，见第 7 节；失败不建立屏障。
 
 ### 3.1 读入、补 id 与保存
@@ -109,9 +109,16 @@
 
 六类图形的 id、几何属性、允许的样式、文本内容、画布和嵌套/顺序需在 save → read 后保持语义一致；XML 文本不要求逐字相同。输出包含 SVG namespace，正确转义文本和属性。省略样式时不写入该属性；line 默认没有 stroke，不自动补成黑线。
 
-第一版支持六种图形及第 4.3 节白名单属性。根节点必须有正数 width/height，可带 px；viewBox 可省略，或必须与 `0 0 width height` 数值一致。图形缺省几何数值按 0 处理；缺 id 按上述规则补全。支持默认 SVG namespace 或不写 namespace，输出总是写入标准 namespace。文本支持普通文本及 CDATA，不支持嵌套元素。
+支持六种图形及第 4.3 节白名单属性。根节点必须有正数 width/height，可带 px；viewBox 可省略，也可为任意四个有限数值，后两个数须为正。图形几何值可带 px，缺省按 0 处理；缺 id 按上述规则补全。支持默认 SVG namespace 或不写 namespace，输出总是写入标准 namespace。文本支持普通文本及 CDATA，不支持嵌套元素。
 
-`transform`、`style`、`font-size`、`text-anchor`、其他元素/属性、DOCTYPE 和处理指令（XML 声明除外）均拒绝；不承诺完整 SVG 标准兼容。解析或校验失败整体报错，不替换当前文档。XML 注释与排版不保留，它们不属于当前编辑器的图形语义。
+导入扩展（不扩大 CLI `set` 白名单）：
+
+- 图形与组上的 `transform` 支持 `translate(dx[,dy])`、`scale(s)`、`scale(s,s)`，s 必须为正数；参数以逗号或空白分隔，允许组合与嵌套。按 SVG 的顺序合成后，递归换算到同一用户坐标系，每个叶子只应用一次。保存时输出换算后的坐标，移除 transform 文本。
+- 缩放导入时同时换算继承后的描边宽度和文本字号；未声明时按描边宽度 1、字号 16 的默认值处理。这与 CLI 的 `scale` 只缩放作业列明几何字段不同。
+- 保留 `font-size`（非负数，可带 px）、`text-anchor`（start/middle/end）。内联 style 支持 fill、stroke、stroke-width、font-size、text-anchor；优先于同名呈现属性，处理重复声明及 `!important`，再写为普通属性，使后续 `set fill` 等操作能生效。
+- 根节点的 border、border-radius、background 内联样式保留，用于作业中的预览背景；根呈现属性与独立 viewBox 纳入快照和查询。
+
+旋转、斜切、matrix、非等比/非正数缩放、根节点 transform、其他 CSS 属性、相对单位、其他元素/属性、DOCTYPE 和处理指令（XML 声明除外）仍拒绝；不承诺完整 SVG/CSS 标准兼容。解析或校验失败整体报错，不替换当前文档。XML 注释与排版不保留。
 
 ## 4. 图形编辑 API
 
@@ -202,7 +209,7 @@
 - 跨父级分组：新组挂在所选节点的最近公共祖先容器（可能为画布）下；组内按操作前文档前序顺序排列。插入位置取该祖先下第一个包含选中节点的直接子分支之前；若该分支本身被移入组，则占据它原来的槽位。
 - `addToGroup` 拒绝把组移入自己或自己的子孙；移入当前父容器相当于移到该父容器末尾。
 - 解散空的非根级 g 合法，结果仅删除该 g。对叶子 ungroup 报“not a container”。
-- 分组和改变父级不主动改写几何坐标或叶子样式；改变父级可能改变样式继承和相对其他节点的遮挡，不额外保证渲染完全相同。第一版拒绝含 transform 的文件，所以不处理变换坐标系之间的重挂载。
+- 分组和改变父级不主动改写几何坐标或叶子样式；改变父级可能改变样式继承和相对其他节点的遮挡，不额外保证渲染完全相同。支持的导入 transform 已换算为同一用户坐标系，重挂载时无需再次应用变换。
 
 例如原同级顺序 `[a,b,c,d]`，执行 `group pair d b` 后为 `[a,pair,c]`，`pair` 内为 `[b,d]`。undo 需恢复 `[a,b,c,d]`。
 
@@ -214,7 +221,9 @@
 | `getShape` | `{id}` | 2.4 定义的自身属性与 childIds | `show <id>` |
 | `help` | 无 | `CommandHelp[]` | `help` |
 
-查询不入历史栈，不清空 redo，也不解除或建立历史屏障。`tree` 必须内联关键几何属性，不能只输出名称；`show` 展示目标类型、id、父级、自身几何属性和已设置样式。具体排版由 CLI 完成。
+查询不入历史栈，不清空 redo，也不解除或建立历史屏障。`tree` 必须内联关键几何属性，不能只输出名称；`show` 展示目标类型、id、父级、自身几何属性和已设置样式。具体排版由 CLI 完成。show 将几何属性放在一行，呈现属性逐行输出。
+
+成功回显：叶子 move 报告新坐标，undo 报告恢复后的坐标；组 move 报告位移，undo 报告反向位移。set 的 undo 报告旧值（原来不存在则报告 removed）；delete 的 undo 报告原父容器；结构/顺序操作的 undo 报告恢复的父级与位置。每个 Command 在执行时保存成功与撤销摘要，redo 恢复后快照并复用原成功摘要，不另行执行计算。
 
 设计：`help` 在无文档时也能运行，帮助用户找到 init/read；这一例外需在实现记录中注明。
 
@@ -292,7 +301,7 @@ undo/redo 的失败判断顺序：先检查有无文档，再检查 IO 禁用，
 {
   "ok": true,
   "data": {"command": "move", "affectedIds": ["c1"]},
-  "message": "circle#c1 moved by (30,0)",
+  "message": "circle#c1 moved to (130,100)",
   "warnings": [],
   "history": {
     "blockedByIo": false,
@@ -333,16 +342,16 @@ undo/redo 的失败判断顺序：先检查有无文档，再检查 IO 禁用，
 |---|---|---|
 | 文档操作之后旧 undo 栈是否永久失效 | 清空并禁用，新编辑开始新历史 | 4.3 只写“禁止……直到下一次编辑命令” |
 | 跨父级 group 的新父级、插入位置与相对顺序 | 最近公共祖先、最早相关分支处、原文档前序顺序 | 3 只写从各自父容器摘出、保持相对顺序 |
-| 外部 SVG 的 transform | 第一版整体拒绝含 transform 的文件；背景中的此类示例暂不能读入 | 0.1 背景与 3 的几何属性缩放规则 |
-| 外部 viewBox、单位及白名单外属性 | 仅支持与画布匹配的 viewBox；根尺寸允许 px；额外属性/类型明确拒绝，详见 3.1 | 0.1 示例含额外属性，4.1 只限制 set，没有完整规定导入范围 |
+| 外部 SVG 的 transform | 支持背景示例的平移、正数等比缩放与嵌套；读入时换算坐标及相关呈现长度 | 0.1 背景示例；导入变换与 CLI scale 的规则分开 |
+| 外部 viewBox、单位及白名单外属性 | 支持独立 viewBox、无单位/px 长度和背景示例的呈现属性及内联样式，详见 3.1 | 0.1 示例含额外属性；4.1 的 set 白名单保持不变 |
 | 单参数 init/canvas、零尺寸等边界 | init 可只给 width；canvas 修改需两个参数；画布正值，图形尺寸非负 | 3 的可选参数写法，未列所有参数约束 |
-| save 到新文件后默认路径 | 使用最后一次成功 read/save 的路径 | 3 只明确无参数保存到读入路径 |
+| save 到新文件后默认路径 | 保持读入路径；新建文档以首次成功保存路径为默认 | 按第 3 节字面要求修正；新建文档行为是补充约定 |
 | 普通 g 的 set 样式、scale 对样式的影响 | g 自身设样式并遵守 SVG 继承；scale 只改变列明的几何字段 | 2.1、3、4.1；box 传播语义属于下一阶段 |
 | 无文档时 help、合法无效果编辑 | help 可用；无效果编辑也产生历史单元 | 4.2 通用无文档错误与 4.3 历史粒度 |
 
 ## 10. 接口验收清单
 
-第一版已通过下列自动化检查；测试入口与结果见项目文档的[质量保证手段](README.md#质量保证手段)。浏览器兼容性仍为独立后续检查。
+第一版已通过下列自动化检查；测试入口与结果见项目文档的[质量保证手段](README.md#质量保证手段)。已在 Chrome 对背景示例进行导入前、保存后的截图对比；其他浏览器和更多 SVG 特性的兼容性未验证。
 
 - [x] 默认/指定画布、读取、显式/默认路径保存、canvas 查询/修改均可用。
 - [x] 六种内置类型及每种 `in` 创建成功；box 报指定错误。
@@ -356,6 +365,8 @@ undo/redo 的失败判断顺序：先检查有无文档，再检查 IO 禁用，
 - [x] 失败前后文档、路径、索引及历史状态完全相同；保存失败不破坏原文件。
 - [x] tree 内联几何属性；show 的父级与属性正确；错误/警告前缀只出现一次。
 - [x] save → read 保持支持范围内的语义；已通过 Quick Look 渲染检查。
-- [ ] 在目标浏览器中独立检查输出文件的显示兼容性。
-- [x] 回放作业第 6 节与第 6.1 节版本 A，记录真实输出与差异；版本 B 属后续阶段。
+- [x] 在 Chrome 检查背景 SVG 导入前与保存后的显示效果；本次 500×300 截图像素差为 0。
+- [x] 从作业原文提取第 6 节及 6.1 节版本 A，核对编辑、undo/redo 回显；忽略 tree 对齐空格，允许额外显示 line 的 stroke=black。版本 B 属后续阶段。
+- [x] 读入作业三段 XML 并验证语义往返；校验嵌套变换、样式继承、字号及默认描边缩放。
+- [x] read → save-as → 编辑 → save 写回原读入文件；失败保存、再次 read/init 的路径行为正确。
 - [x] 依赖方向、面向对象封装、Command、Composite 与两处分派限制符合架构文档。

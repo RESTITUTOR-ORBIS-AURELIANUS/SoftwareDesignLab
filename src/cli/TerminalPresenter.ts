@@ -21,7 +21,10 @@ export class TerminalPresenter {
   }
   shape(view: { id: string; type: string; parentId: string | null; attributes: Attributes; childIds: string[] }): string[] {
     const lines = [`${view.type}#${view.id}  parent=${view.parentId === null ? 'svg' : `g#${view.parentId}`}`];
-    for (const [key, value] of Object.entries(view.attributes)) lines.push(`  ${key}=${typeof value === 'string' ? JSON.stringify(value) : value}`);
+    const styles = new Set(['fill', 'stroke', 'stroke-width', 'font-size', 'text-anchor']);
+    const geometry = Object.entries(view.attributes).filter(([key]) => !styles.has(key));
+    if (geometry.length) lines.push(`  ${geometry.map(([key, value]) => `${key}=${typeof value === 'string' ? JSON.stringify(value) : value}`).join(' ')}`);
+    for (const [key, value] of Object.entries(view.attributes)) if (styles.has(key)) lines.push(`  ${key}=${value}`);
     if (view.childIds.length) lines.push(`  children=${view.childIds.join(', ')}`);
     return lines;
   }

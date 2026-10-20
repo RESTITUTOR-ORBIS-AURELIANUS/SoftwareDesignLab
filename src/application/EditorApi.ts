@@ -71,7 +71,7 @@ export class EditorApi {
       const contents = this.codec.encode(document);
       const savedPath = await this.store.write(path, contents);
       this.#session.savedTo(savedPath); this.#history.barrier();
-      return { data: document.info(savedPath), message: `saved to ${path} (${document.info(savedPath).elementCount} elements)` };
+      return { data: document.info(this.#session.sourcePath), message: `saved to ${path} (${document.info(this.#session.sourcePath).elementCount} elements)` };
     });
   }
   getCanvas() {

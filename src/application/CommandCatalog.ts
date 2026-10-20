@@ -5,7 +5,7 @@ export class CommandCatalog {
     return [
       { name: 'init', syntax: 'init [w] [h]', description: '新建画布，默认 800x600' },
       { name: 'read', syntax: 'read <file.svg>', description: '读取 SVG，缺失 id 自动补全' },
-      { name: 'save', syntax: 'save [file.svg]', description: '保存 SVG，默认使用上次读写路径' },
+      { name: 'save', syntax: 'save [file.svg]', description: '保存 SVG，默认使用读入路径；新建文档使用首次保存路径' },
       { name: 'canvas', syntax: 'canvas [w h]', description: '查看或修改画布尺寸' },
       { name: 'create', syntax: 'create <type> <id> [params…] [in <containerId>]', description: '创建 rect/circle/ellipse/line/text/g' },
       { name: 'delete', syntax: 'delete <id>', description: '删除图形及子孙' },

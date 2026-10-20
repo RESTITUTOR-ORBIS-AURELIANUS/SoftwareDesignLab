@@ -40,15 +40,23 @@ npm run cli < examples/flowchart.commands
 npm run check
 ```
 
-依次执行严格类型检查、自动化测试和构建。2026-10-16 在本机 Node.js v25.8.0 下，19 项测试通过；两个作业示例回放通过，生成的流程图已经过 macOS Quick Look 渲染检查。
+依次执行严格类型检查、自动化测试和构建。2026-10-20 在本机 Node.js v25.8.0 下，32 项测试通过；作业三段 XML 与两个 CLI 会话均有回归测试。10 月 19 日检查的背景示例在 Chrome 中导入前、保存后的截图像素一致。
 
 构建后可以运行 `node dist/bootstrap/main.js`。也可以分别使用 `npm test`、`npm run typecheck` 和 `npm run build`。
+
+## 保存路径与操作反馈
+
+`read a.svg` 后，无参数 `save` 始终保存到 `a.svg`；`save b.svg` 只保存副本，不改变默认路径。新建文档没有读入路径，第一次成功保存建立默认路径；再次 `init` 会清除它。
+
+移动叶子会显示新坐标，例如 `circle#c1 moved to (130,100)`；撤销显示恢复后的坐标。容器移动显示位移；属性撤销显示旧值，删除撤销显示恢复的父容器。重做恢复原结果并重复原成功摘要。
 
 ## 当前边界
 
 - 输入图形：`rect`、`circle`、`ellipse`、`line`、`text`、`g`。`box` 属下一阶段，当前返回未知图形类型。
-- SVG 根需要正数 width/height（可带 px）；viewBox 可省略，或必须等于 `0 0 width height`。
-- 支持图形几何字段及 `fill`、`stroke`、`stroke-width`；文本内容按 XML 子文本处理。暂不支持 `transform`、`style`、`font-size`、`text-anchor`、`path`、`tspan`、其他属性、DOCTYPE 或外部引用；遇到这些内容会拒绝整次读入，保留旧文档。
+- SVG 根需要正数 width/height（可带 px）；支持独立的 `viewBox`（宽高须为正数），保存时保留。
+- 支持图形和组上的嵌套 `translate`、正数等比 `scale`；读入时换算为统一坐标，并处理缩放后的描边宽度、字号。保存时不再保留这些 transform 文本。
+- 导入支持 `fill`、`stroke`、`stroke-width`、`font-size`、`text-anchor` 及包含这些属性的内联 style；根节点还保留背景示例中的 border、border-radius、background 样式。数值长度支持无单位或 px；`set` 仍只接受作业规定的白名单。
+- 不支持旋转、斜切、matrix、非等比/非正数缩放、其他 CSS 属性、path、tspan、DOCTYPE 或外部引用。不支持的输入整体拒绝，保留旧文档。
 - 保存的是图形语义，格式、注释和原始 XML 排版不会保留。完整 SVG 标准兼容不属于这一版的能力。
 - 成功 init/read/save/修改画布尺寸会清空旧历史并禁用 undo/redo；下一条成功编辑开始新历史。查询不改变历史。清空旧历史是本项目对作业歧义的明确选择。
 - 每条编辑保存整份文档前后快照，优先保证恢复准确；尚未针对大型文档优化内存占用。
@@ -61,4 +69,4 @@ npm run check
 - [应用 API 与错误约定](doc/API.md)
 - [作业原文](phase_cli_1.md)
 
-远程仓库：[SoftwareDesignLab](https://github.com/RESTITUTOR-ORBIS-AURELIANUS/SoftwareDesignLab)。代码和文档通过 Git 分阶段管理；`final` 标签将在最终版本确定后创建。
+远程仓库：[SoftwareDesignLab](https://github.com/RESTITUTOR-ORBIS-AURELIANUS/SoftwareDesignLab)。代码和文档通过 Git 分阶段管理；本阶段最终提交版本由 [`final` 标签](https://github.com/RESTITUTOR-ORBIS-AURELIANUS/SoftwareDesignLab/tree/final) 标识。

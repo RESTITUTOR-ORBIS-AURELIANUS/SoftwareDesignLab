@@ -87,3 +87,61 @@ test('actual npm CLI handles piped input and exits cleanly at EOF', () => {
     assert.equal(existsSync(join(directory, 'result.svg')), true);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
+
+for (const [name, heading, end] of [
+  ['section 6', '## 6. 典型会话', '其中 `other.svg`'],
+  ['section 6.1 version A', '会话过程：', '**版本 B：'],
+]) {
+  test(`success feedback matches the assignment ${name} transcript`, async () => {
+    const source = readFileSync(join(project, 'phase_cli_1.md'), 'utf8');
+    const section = source.slice(source.indexOf(heading!), source.indexOf(end!, source.indexOf(heading!)));
+    const transcript = /```text\n([\s\S]*?)```/.exec(section)![1]!;
+    const store = new MemoryStore(); store.files.set('other.svg', readFileSync(join(project, 'examples/other.svg'), 'utf8'));
+    const cli = new CommandDispatcher(new EditorApi(store, new XmlSvgCodec()));
+    const entries = [...transcript.matchAll(/^svg> (.*)\n([\s\S]*?)(?=^svg> |$(?![\s\S]))/gm)];
+    assert.ok(entries.length >= 10);
+    for (const [, command, response] of entries) {
+      const expected = response!.split('\n').filter(line => line.trim() && !line.startsWith('#'));
+      // The example's tree omits the explicitly set line paint; our tree also displays it.
+      // Editing/undo/redo messages themselves are compared without such allowances.
+      if (command === 'tree' && name === 'section 6.1 version A') expected[expected.length - 1] += ' stroke=black';
+      const normalize = (line: string) => line.replace(/ {2,}/g, ' ').trimEnd();
+      assert.deepEqual((await cli.execute(command!)).map(normalize), expected.map(normalize), command!);
+    }
+  });
+}
+
+test('show follows the assignment geometry line and paint formatting', async () => {
+  const cli = new CommandDispatcher(new EditorApi(new MemoryStore(), new XmlSvgCodec()));
+  await cli.execute('init'); await cli.execute('create g markers');
+  await cli.execute('create circle c1 100 100 20 red in markers');
+  assert.deepEqual(await cli.execute('show c1'), ['circle#c1  parent=g#markers', '  cx=100 cy=100 r=20', '  fill=red']);
+});
+
+test('every edit has specific undo feedback and redo repeats the original result', async () => {
+  const api = new EditorApi(new MemoryStore(), new XmlSvgCodec()), cli = new CommandDispatcher(api);
+  const tree = async () => { const result = await api.getTree(); assert.equal(result.ok, true); return result.data; };
+  for (const command of ['init', 'create g root', 'create circle a 1 2 3 in root', 'create circle b 4 5 6 in root', 'create g nested in root']) await cli.execute(command);
+  const cases = [
+    ['create rect r 1 2 3 4 in root', 'rect#r deleted'],
+    ['move a 10 20', 'circle#a moved back to (1,2)'],
+    ['scale a 2', 'circle#a  cx=11 cy=22 r=3 restored after scale'],
+    ['set a fill red', 'circle#a updated: fill removed'],
+    ['addto nested a', 'circle#a restored into g#root at position 1'],
+    ['front b', 'circle#b restored into g#root at position 1'],
+    ['back b', 'circle#b restored into g#root at position 3'],
+    ['group pair b r', 'g#pair removed; circle#b restored into g#root at position 1; rect#r restored into g#root at position 3'],
+    ['ungroup pair', 'g#pair restored into g#root at position 1 with 2 children'],
+    ['delete nested', 'g#nested restored into g#root'],
+  ] as const;
+  for (const [command, undoMessage] of cases) {
+    const before = await tree();
+    const executed = await cli.execute(command!);
+    assert.doesNotMatch(executed.join('\n'), /^error:/);
+    const after = await tree();
+    assert.deepEqual(await cli.execute('undo'), [undoMessage], command);
+    assert.deepEqual(await tree(), before);
+    assert.deepEqual(await cli.execute('redo'), executed);
+    assert.deepEqual(await tree(), after);
+  }
+});

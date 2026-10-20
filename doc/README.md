@@ -1,8 +1,8 @@
 # Lab1 Phase 1：SVG 编辑器项目文档
 
-本文对应 TypeScript CLI SVG 编辑器第一版，按照作业第 1.2 节的要求记录架构、协作过程、自查与质量保证。更新日期：2026 年 10 月 17 日。
+本文对应 TypeScript CLI SVG 编辑器第一版，按照作业第 1.2 节的要求记录架构、协作过程、自查与质量保证。更新日期：2026 年 10 月 20 日。
 
-运行方法见[工程 README](../README.md)，接口细节见 [API 文档](API.md)，需求依据为[作业原文](../phase_cli_1.md)。
+远程仓库地址：https://github.com/RESTITUTOR-ORBIS-AURELIANUS/SoftwareDesignLab
 
 ## 架构方案
 
@@ -16,7 +16,7 @@
 | `src/application/` | `EditorApi`、`EditorSession`、`CommandCatalog`、`types.ts` | 提供统一应用 API，管理当前文档与路径，串行执行请求，返回结构化结果和错误 |
 | `src/application/commands/` | `EditCommand`、十个具体编辑 Command、`HistoryManager` | 封装一次编辑，保存前后快照，执行失败回滚，管理撤销与重做 |
 | `src/application/ports/` | `DocumentStore`、`SvgCodec` 接口 | 声明应用需要的存储和编解码能力，使应用层不依赖具体文件系统或 XML 库 |
-| `src/domain/` | `SvgDocument`、`Shape`、`Rect`、`Circle`、`Ellipse`、`Line`、`Text`、`Group`、`ShapeFactory` | 封装图形状态和几何行为，维护唯一 id、父子关系、节点顺序及属性约束 |
+| `src/domain/` | `SvgDocument`、`Shape`、`Rect`、`Circle`、`Ellipse`、`Line`、`Text`、`Group`、`ShapeFactory`、`SvgTransform`、`SvgPresentation` | 封装图形状态和几何行为，维护唯一 id、父子关系、节点顺序及属性约束 |
 | `src/infrastructure/` | `LocalDocumentStore`、`XmlSvgCodec` | 实现本地文件读写和 SVG 解析、序列化，将 IO 错误转换为应用可识别的错误 |
 | `src/bootstrap/` | `main.ts` | 创建对象并注入依赖，将同一个图形工厂交给应用 API 和 SVG 编解码器，启动 CLI |
 | `test/` | 四个 `.test.ts` 文件、`MemoryStore` | 验证领域行为、应用接口、文件读写与命令行；内存存储用于隔离部分测试的文件 IO |
@@ -43,9 +43,11 @@
 - `CreateCommand`、`DeleteCommand`、`MoveCommand`、`ScaleCommand`、`SetCommand`、`GroupCommand`、`UngroupCommand`、`AddToCommand`、`FrontCommand`、`BackCommand` 分别实现十种编辑操作。
 - [HistoryManager](../src/application/commands/HistoryManager.ts) 保存 undo、redo 两个栈，调用命令对象的行为，不判断具体图形类型。
 
-一次成功编辑的处理顺序为：保存文档前快照 → 执行 `apply` → 保存后快照 → 命令进入 undo 栈 → 清空 redo 栈。若执行失败，则恢复前快照，不修改历史栈。撤销时恢复前快照并将命令从 undo 栈移到 redo 栈；重做时恢复后快照并将命令移回 undo 栈。
+一次成功编辑的处理顺序为：保存文档前快照 → 执行 `apply` → 保存后快照与成功/撤销摘要 → 命令进入 undo 栈 → 清空 redo 栈。若执行失败，则恢复前快照，不修改历史栈。撤销时恢复前快照并将命令从 undo 栈移到 redo 栈；重做时恢复后快照并将命令移回 undo 栈。
 
 快照由 `SvgDocument.clone` 和各图形的 `clone` 创建，是独立的深拷贝。`SvgDocument.restore` 同时恢复几何属性、样式、id 索引、父子关系和节点顺序。因此，删除一个容器或将多个图形分组，即使内部修改了多个节点，也能通过一次 undo 完整恢复。
+
+每个具体 Command 用 `describeUndo` 从前快照生成恢复摘要；历史管理器只返回命令提供的消息，不按命令名分派。移动坐标由图形对象多态描述；删除撤销报告原父容器，属性撤销报告旧值。redo 恢复后快照并重用原成功摘要，不重新执行几何计算。
 
 选择前后快照，是为了避免删除、分组和浮点运算的反向恢复逻辑遗漏信息。代价是每次编辑需要复制文档，内存随文档大小和历史长度增长；本阶段优先保证恢复正确，后续有性能需求时再改用局部差量。
 
@@ -69,6 +71,12 @@
 | `ShapeFactory` | 通过 Map 将类型名映射到具体类及参数 schema | 插件化阶段改为 Provider 注册，支持新增类型 |
 
 CLI 按 schema 查找参数属于读取工厂元数据，不再维护另一套“类型名 → 图形类”分派。图形行为通过多态完成；树结构代码中的容器判断仅区分是否能够容纳子节点。
+
+#### SVG 导入中的值对象与归一化
+
+`SvgTransform` 封装平移与正数等比缩放的组合，`SvgPresentation` 校验和合并呈现属性及支持的内联样式。`XmlSvgCodec` 递归传递累计变换和继承样式；每个叶子通过多态 `normalizeTransform` 换算几何及相关描边宽度，`Text` 额外换算字号，`Group` 交由子节点处理，避免重复缩放。保存时输出换算后的坐标，无需保留 transform 文本。
+
+导入支持 font-size、text-anchor 不代表 `set` 可以编辑它们。导入入口与作业命令白名单分离；不支持的 SVG/CSS 输入继续整体拒绝。`SvgDocument` 将独立 viewBox 和根呈现属性纳入查询与快照。
 
 #### 适配器与接口隔离：隔离 IO 实现
 
@@ -112,6 +120,10 @@ CLI 按 schema 查找参数属于读取工厂元数据，不再维护另一套�
 | 10 月 16 日 | 外部 SVG 可能包含第一版模型不能表达的内容 | 对照背景示例中的 transform、额外样式，并测试不支持内容的输入 | 采用明确的导入子集；遇到不支持内容整体报错，保留旧文档，不静默丢弃属性 |
 | 10 月 16 日 | 单独的方法测试不足以说明作业会话能完整执行 | 提取原文第 6 节和第 6.1 节版本 A 的命令，逐行回放，并启动真实 CLI 子进程 | 典型会话只出现原文预期的两条错误；流程图生成八个元素，中文标签和节点位置符合预期 |
 | 10 月 17 日 | 项目文档需严格对应作业指定的四节 | 根据作业第 1.2 节重新检查目录、源码依赖、Git 记录和测试结果 | 重写本文，补齐设计理由、实现位置、自查依据和未覆盖范围 |
+| 10 月 19 日 | 原默认保存路径采用“最后读写路径”，与作业字面表述有差异 | 重放 read a.svg → save b.svg → 编辑 → save，确认最后写入 b.svg | 保存副本不再改变读入路径；补充原文件/副本内容断言、失败保存与 read/init 重置测试 |
+| 10 月 19 日 | 背景 SVG 含 transform、字号与文字对齐，原导入子集拒绝 | 直接提取作业中的三段 XML，检查坐标、样式继承、补 id 和读写往返 | 新增变换与呈现值对象，换算嵌套平移/等比缩放，支持独立 viewBox；保留 set 白名单 |
+| 10 月 19 日 | undo/redo 原本仅输出 move undone 等泛化消息 | 直接提取作业第 6 节与 6.1 节版本 A 的输入和预期输出 | 每条命令保存具体成功/撤销摘要；十种编辑均校验 undo 文案、状态恢复及 redo 重复原摘要 |
+| 10 月 19 日 | 结构往返通过仍不足以保证导入后的外观一致 | 用 Chrome 分别渲染背景原 SVG 和编辑器保存后的 SVG | 500×300 截图差异像素数为 0，人工检查图形、连线和 End 文字正常 |
 
 开发过程已按实际阶段保存到本地 Git：
 
@@ -123,13 +135,13 @@ CLI 按 schema 查找参数属于读取工厂元数据，不再维护另一套�
 | `b421b41` | 接入 CLI，增加作业示例回放与交互测试 |
 | `1368c8b` | 补充第一版运行说明、验证结果与 SVG 支持边界 |
 
-远程仓库为 [SoftwareDesignLab](https://github.com/RESTITUTOR-ORBIS-AURELIANUS/SoftwareDesignLab)，保留上述分阶段开发历史。`final` 标签仍需在最终版本确定后创建。
+远程仓库为 [SoftwareDesignLab](https://github.com/RESTITUTOR-ORBIS-AURELIANUS/SoftwareDesignLab)，保留上述分阶段开发历史。本阶段最终提交版本由 [`final` 标签](https://github.com/RESTITUTOR-ORBIS-AURELIANUS/SoftwareDesignLab/tree/final) 标识，包含保存路径修正、SVG 导入扩展、具体操作回显及对应测试和文档。
 
 ## 一致性自查
 
 ### 1. 实际模块划分是否与方案一致？
 
-**结论：核心模块划分一致。** `cli`、`application`、`application/commands`、`application/ports`、`domain`、`infrastructure`、`bootstrap` 和 `test` 均已按方案建立。2026 年 10 月 17 日检查当前 40 个 TypeScript 源文件，35 个导出类各自独立成文件，类名与文件名一致；接口、类型定义和启动入口无需人为包装成类。
+**结论：核心模块划分一致。** `cli`、`application`、`application/commands`、`application/ports`、`domain`、`infrastructure`、`bootstrap` 和 `test` 均已按方案建立。2026 年 10 月 19 日检查当前 42 个 TypeScript 源文件，37 个导出类各自独立成文件，类名与文件名一致；接口、类型定义和启动入口无需人为包装成类。
 
 实现中对方案的补充如下，均已记入当前架构说明或 API 文档：
 
@@ -139,9 +151,11 @@ CLI 按 schema 查找参数属于读取工厂元数据，不再维护另一套�
 | `EditorApi.creationSchemas` 提供图形参数元数据 | CLI 解析创建参数时复用工厂定义，避免重复类型分派；已记录在 API 文档第 2.1 节 |
 | `ShapeView` 增加 `summary` | 图形对象多态生成摘要，CLI 只负责树形排版；已记录在 API 文档第 2.4 节 |
 | 增加 `examples/` 和工程根 README | 分别保存作业回放输入和运行说明；规定的提交文档仍是 `doc/README.md` |
-| 明确外部 SVG 导入子集 | 当前不具备完整 SVG 标准兼容能力；限制见 API 文档第 3.1、9 节及本文质量保证部分 |
+| 扩展外部 SVG 导入子集 | 新增 SvgTransform、SvgPresentation；支持作业背景示例，仍不承诺完整 SVG/CSS 兼容；详见 API 文档第 3.1、9 节 |
+| 修正默认保存路径 | 显式另存不改变读入路径，新建文档用首次成功保存路径；同步修改帮助与 API 文档 |
+| 将具体回显交回 Command 和图形对象 | 统一历史管理不再生成泛化消息，移动坐标按图形多态描述；完整快照机制保持不变 |
 
-成功回显采用表达同一操作结果的简洁文案，例如 `moved by`、`move undone`，没有逐字复制作业中的所有成功摘要。作业指定的错误文案在对应支持场景中保持一致。
+编辑、undo/redo 回显已对齐作业第 6 节和第 6.1 节版本 A；show 按示例合并几何属性一行，样式另起行。测试仅忽略 tree 排版对齐空格；tree 仍额外显示示例省略的 line stroke=black。作业指定的错误文案在对应支持场景中保持一致。
 
 ### 2. 依赖方向是否违反方案规则？
 
@@ -184,14 +198,14 @@ CLI 按 schema 查找参数属于读取工厂元数据，不再维护另一套�
 npm run check
 ```
 
-该命令依次执行严格类型检查、自动化测试和构建。**2026 年 10 月 17 日，在本机 Node.js v25.8.0 下重新执行：类型检查通过，19 项测试全部通过，构建通过。**
+该命令依次执行严格类型检查、自动化测试和构建。**2026 年 10 月 20 日，在本机 Node.js v25.8.0 下重新执行：类型检查通过，32 项测试全部通过，构建通过。**
 
 | 测试文件 | 测试数量 | 主要保证 |
 |---|---|---|
 | [domain.test.ts](../test/domain.test.ts) | 4 | 六种图形的克隆隔离、嵌套 Composite、分组顺序和结构约束 |
-| [editor.test.ts](../test/editor.test.ts) | 6 | 命令历史、失败原子性、IO 屏障、请求串行和返回数据隔离 |
-| [svg.test.ts](../test/svg.test.ts) | 4 | SVG 语义往返、自动 id、无效/不支持输入的拒绝、真实文件读写 |
-| [cli.test.ts](../test/cli.test.ts) | 5 | 引号与参数解析、错误展示、作业示例回放和真实 CLI 进程 |
+| [editor.test.ts](../test/editor.test.ts) | 9 | 命令历史、失败原子性、IO 屏障、串行和数据隔离；默认路径、另存、导入后的编辑与历史 |
+| [svg.test.ts](../test/svg.test.ts) | 10 | 作业三段 XML、变换顺序和继承、字体/描边、内联样式、独立 viewBox、往返及错误拒绝、真实 IO |
+| [cli.test.ts](../test/cli.test.ts) | 9 | 解析、错误、示例回放和真实 CLI；原文会话回显、show 格式、十种命令的 undo/redo 摘要 |
 
 除编译检查外，本次还扫描了源文件中的静态依赖与类名，结合上一节的代码抽查核对架构。测试关注用户可观察行为和状态恢复，不将“没有 switch 语句”单独当作符合面向对象设计的证明。
 
@@ -201,14 +215,16 @@ npm run check
 
 [flowchart.commands](../examples/flowchart.commands) 来自第 6.1 节版本 A。测试确认保存了八个元素、undo 恢复了节点位置、文本更新为“处理数据 v2”。2026 年 10 月 16 日还通过实际 CLI 生成了流程图，并使用 macOS Quick Look 检查渲染：两个彩色矩形、连接线和中文标签正常。同日检查了交互终端中的 `svg>` 提示符、编辑、undo/redo 和 Ctrl-D 退出。
 
+2026 年 10 月 19 日增加 Chrome headless 对照：取作业第 0.1 节包含嵌套变换的 XML，以相同 500×300 viewport、设备缩放 1 分别渲染原文件与编解码后文件。两张截图像素差为 0，并人工检查彩色矩形、连线和文字。该证据限于当前 Chrome 和此示例，不代表所有浏览器与所有 SVG 特性均已验证。
+
 自动化回放检查结构和状态，渲染检查观察输出效果，两者相互补充。
 
 ### 4. 当前限制与后续验证
 
 当前验证支持“第一版六种图形及 19 个命令已实现，并通过现有测试”的结论，不将其扩展为任意 SVG 文件都可编辑。
 
-- 外部 SVG 暂不支持 `transform`、`style`、`font-size`、`text-anchor`、`path`、`tspan` 等额外特性；根尺寸要求为正数，viewBox 必须省略或与画布尺寸匹配。不支持的输入会整体失败，保留旧文档。作业背景中包含额外变换的 SVG 示例目前也不能读入。
+- 已支持作业背景的嵌套平移、正数等比缩放、字体/对齐、指定内联呈现样式及独立 viewBox；不支持旋转、斜切、matrix、非等比/非正数缩放、根 transform、其他 CSS 属性、相对单位、path、tspan 等。输入超出范围时整体失败，保留旧文档；详细范围见 API 第 3.1 节。
 - `box` 属后续插件阶段，第一版按要求返回未知图形类型。
 - 目前没有开展大型文档的性能与内存基准测试，全量快照可能成为后续优化重点。
-- 已检查 Quick Look 渲染，尚未完成独立的目标浏览器兼容性检查。
+- 已检查 Quick Look 及 Chrome 背景示例渲染；其他浏览器与更广泛的 SVG 文件尚未验证。
 - 旧历史清空、跨父级分组位置等是已记录的项目约定；若教师进一步明确语义，应同步修改代码、API 文档和对应测试。

@@ -15,6 +15,7 @@ export class Ellipse extends Shape {
     this.#ry = Guard.number(ry, 'ry', 0);
   }
   get type(): string { return 'ellipse'; }
+  protected override describePosition(): string { return `(${this.#cx},${this.#cy})`; }
   move(dx: number, dy: number): void {
     Guard.number(dx, 'dx'); Guard.number(dy, 'dy');
     const cx = Guard.number(this.#cx + dx, 'cx');

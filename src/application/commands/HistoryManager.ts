@@ -24,16 +24,16 @@ export class HistoryManager {
     this.checkBarrier();
     const command = this.#undo.at(-1);
     if (!command) throw new EditorError('EMPTY_UNDO_STACK', 'nothing to undo');
-    command.undo();
+    const message = command.undo();
     this.#undo.pop(); this.#redo.push(command);
-    return { data: { ...command.receipt, action: 'undo' }, message: `${command.name} undone` };
+    return { data: { ...command.receipt, action: 'undo' }, message };
   }
   redo(): OperationResult<HistoryReceipt> {
     this.checkBarrier();
     const command = this.#redo.at(-1);
     if (!command) throw new EditorError('EMPTY_REDO_STACK', 'nothing to redo');
-    command.redo();
+    const message = command.redo();
     this.#redo.pop(); this.#undo.push(command);
-    return { data: { ...command.receipt, action: 'redo' }, message: `${command.name} redone` };
+    return { data: { ...command.receipt, action: 'redo' }, message };
   }
 }

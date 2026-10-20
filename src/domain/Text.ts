@@ -1,5 +1,6 @@
 import { Shape } from './Shape.js';
 import { Guard } from './Guard.js';
+import { SvgTransform } from './SvgTransform.js';
 import type { Attributes, SvgNode } from './types.js';
 
 export class Text extends Shape {
@@ -25,6 +26,11 @@ export class Text extends Shape {
     this.#x = x; this.#y = y;
   }
   clone(): Text { return this.copyStylesTo(new Text(this.id, this.#x, this.#y, this.#text)); }
+  override normalizeTransform(transform: SvgTransform, inherited: Attributes): void {
+    super.normalizeTransform(transform, inherited);
+    if (transform.factor !== 1) this.setImportedLength('font-size', Number(inherited['font-size'] ?? 16) * transform.factor);
+  }
+  protected override describePosition(): string { return `(${this.#x},${this.#y})`; }
   protected geometry(): Attributes { return { x: this.#x, y: this.#y, text: this.#text }; }
   protected setGeometry(attribute: string, value: unknown): void {
     if (attribute === 'x') { this.#x = Guard.number(value, attribute); return; }

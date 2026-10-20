@@ -6,7 +6,9 @@ import { Group } from '../domain/Group.js';
 import { Shape } from '../domain/Shape.js';
 import { EditorError } from '../domain/EditorError.js';
 import { Guard } from '../domain/Guard.js';
-import type { SvgNode } from '../domain/types.js';
+import { SvgTransform } from '../domain/SvgTransform.js';
+import { SvgPresentation } from '../domain/SvgPresentation.js';
+import type { Attributes, SvgNode } from '../domain/types.js';
 import type { SvgCodec } from '../application/ports/SvgCodec.js';
 import type { Warning } from '../application/types.js';
 
@@ -31,14 +33,19 @@ export class XmlSvgCodec implements SvgCodec {
     const root = xml.documentElement;
     if (!root || root.localName !== 'svg') throw new EditorError('INVALID_SVG', 'invalid svg: expected <svg> root');
     const rootAttributes = this.attributes(root);
-    for (const key of Object.keys(rootAttributes)) if (!['xmlns', 'width', 'height', 'viewBox'].includes(key)) this.unsupported(`svg.${key}`);
+    for (const key of Object.keys(rootAttributes)) if (!['xmlns', 'width', 'height', 'viewBox', ...SvgPresentation.attributeNames].includes(key)) this.unsupported(`svg.${key}`);
     const width = this.dimension(rootAttributes.width, 'width');
     const height = this.dimension(rootAttributes.height, 'height');
+    let viewBox: number[] | undefined;
     if (rootAttributes.viewBox !== undefined) {
       const parts = rootAttributes.viewBox.trim().split(/[\s,]+/).map(part => Guard.parseNumber(part, 'viewBox'));
-      if (parts.length !== 4 || parts[0] !== 0 || parts[1] !== 0 || parts[2] !== width || parts[3] !== height) this.unsupported('viewBox must match 0 0 width height');
+      if (parts.length !== 4) Guard.invalid('viewBox requires four numbers');
+      Guard.positive(parts[2], 'viewBox width'); Guard.positive(parts[3], 'viewBox height');
+      if (parts[0] !== 0 || parts[1] !== 0 || parts[2] !== width || parts[3] !== height) viewBox = parts;
     }
-    const document = new SvgDocument(width, height);
+    const rootPresentation = new SvgPresentation(rootAttributes, true);
+    const rootTransform = new SvgTransform();
+    const document = new SvgDocument(width, height, viewBox, rootPresentation);
     const usedIds = new Set<string>();
     const scan = (element: Element): void => {
       const id = element.getAttribute('id');
@@ -51,7 +58,7 @@ export class XmlSvgCodec implements SvgCodec {
     };
     this.elements(root).forEach(scan);
     const warnings: Warning[] = [];
-    const build = (element: Element): Shape => {
+    const build = (element: Element, parentTransform: SvgTransform, inherited: Attributes): Shape => {
       const attributes = this.attributes(element);
       const type = element.localName ?? element.tagName;
       let id = attributes.id;
@@ -62,14 +69,17 @@ export class XmlSvgCodec implements SvgCodec {
         warnings.push({ code: 'ASSIGNED_ID', message: `assigned id ${id} to unnamed <${type}>` });
       }
       const shape = this.factory.fromSvg(type, id, attributes, this.directText(element));
+      const transform = parentTransform.compose(SvgTransform.parse(attributes.transform));
+      const presentation = { ...inherited, ...shape.presentation };
+      shape.normalizeTransform(transform, presentation);
       for (const child of this.elements(element)) {
         if (!(shape instanceof Group)) throw new EditorError('INVALID_SVG', `invalid svg: <${type}> cannot contain elements`);
-        shape.insert(build(child));
+        shape.insert(build(child, transform, presentation));
       }
       return shape;
     };
     if (this.directText(root).trim()) throw new EditorError('INVALID_SVG', 'invalid svg: unexpected text in root');
-    for (const element of this.elements(root)) document.add(build(element));
+    for (const element of this.elements(root)) document.add(build(element, rootTransform, rootPresentation.attributes));
     return { document, warnings };
   }
 

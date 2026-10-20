@@ -15,6 +15,7 @@ export class Rect extends Shape {
     this.#height = Guard.number(height, 'height', 0);
   }
   get type(): string { return 'rect'; }
+  protected override describePosition(): string { return `(${this.#x},${this.#y})`; }
   move(dx: number, dy: number): void {
     Guard.number(dx, 'dx'); Guard.number(dy, 'dy');
     const x = Guard.number(this.#x + dx, 'x');

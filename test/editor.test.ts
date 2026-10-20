@@ -101,3 +101,59 @@ test('runtime API validation rejects invalid fields, ids, attributes and cyclic 
   for (const result of await Promise.all(invalid)) assert.equal(result.ok, false);
   assert.deepEqual(await api.getTree(), before);
 });
+
+test('save-as preserves the read path and subsequent bare save updates the original file', async () => {
+  const store = new MemoryStore(), codec = new XmlSvgCodec(), api = new EditorApi(store, codec);
+  store.files.set('a.svg', '<svg width="100" height="100"><circle id="c" cx="1" cy="2" r="3"/></svg>');
+  ok(await api.read({ path: 'a.svg' }));
+  assert.equal(ok(await api.save({ path: 'b.svg' })).sourcePath, 'a.svg');
+  ok(await api.moveShape({ id: 'c', dx: 10, dy: 0 }));
+  assert.equal(ok(await api.save()).sourcePath, 'a.svg');
+  assert.equal(codec.decode(store.files.get('a.svg')!).document.find('c').attributes.cx, 11);
+  assert.equal(codec.decode(store.files.get('b.svg')!).document.find('c').attributes.cx, 1);
+  const before = await api.getTree();
+  store.failWrite = true;
+  error(await api.save({ path: 'failed.svg' }), 'FILE_WRITE_FAILED');
+  assert.deepEqual(await api.getTree(), before);
+  store.failWrite = false;
+  ok(await api.read({ path: 'b.svg' }));
+  assert.equal(ok(await api.save()).sourcePath, 'b.svg');
+});
+
+test('a new document establishes its default on the first successful save and init resets it', async () => {
+  const store = new MemoryStore(), api = new EditorApi(store, new XmlSvgCodec());
+  ok(await api.init()); store.failWrite = true;
+  error(await api.save({ path: 'failed.svg' }), 'FILE_WRITE_FAILED');
+  const fresh = ok(await api.getTree()); assert.ok('sourcePath' in fresh);
+  assert.equal(fresh.sourcePath, null);
+  store.failWrite = false;
+  assert.equal(ok(await api.save({ path: 'first.svg' })).sourcePath, 'first.svg');
+  assert.equal(ok(await api.save({ path: 'copy.svg' })).sourcePath, 'first.svg');
+  const saved = await api.save(); assert.equal(saved.ok, true);
+  assert.match(saved.message!, /saved to first.svg/);
+  ok(await api.init()); error(await api.save(), 'SAVE_PATH_REQUIRED');
+});
+
+test('imported transforms, presentation and viewBox survive edits and history without widening set', async () => {
+  const store = new MemoryStore(), codec = new XmlSvgCodec(), api = new EditorApi(store, codec);
+  store.files.set('a.svg', '<svg width="400" height="200" viewBox="10 20 200 100" style="background:#fafafa"><g id="g" transform="translate(60 40) scale(2)" style="font-size:16px;stroke-width:3"><text id="t" x="10" y="20" text-anchor="middle">开始</text></g></svg>');
+  ok(await api.read({ path: 'a.svg' }));
+  const baseline = ok(await api.getTree());
+  assert.equal(ok(await api.getShape({ id: 't' })).attributes['font-size'], 32);
+  assert.equal(ok(await api.getShape({ id: 't' })).attributes.x, 80);
+  const before = await api.getTree();
+  for (const attribute of ['font-size', 'text-anchor', 'style', 'transform']) {
+    error(await api.setAttribute({ id: 't', attribute, value: '20' }), 'UNKNOWN_ATTRIBUTE');
+  }
+  assert.deepEqual(await api.getTree(), before);
+  ok(await api.moveShape({ id: 'g', dx: 5, dy: -10 }));
+  const moved = ok(await api.getTree());
+  ok(await api.undo()); assert.deepEqual(ok(await api.getTree()), baseline);
+  ok(await api.redo()); assert.deepEqual(ok(await api.getTree()), moved);
+  store.files.set('invalid.svg', '<svg width="10" height="10"><g transform="rotate(30)"/></svg>');
+  const history = await api.getTree();
+  error(await api.read({ path: 'invalid.svg' }), 'UNSUPPORTED_SVG_FEATURE');
+  assert.deepEqual(await api.getTree(), history);
+  ok(await api.save()); ok(await api.read({ path: 'a.svg' }));
+  assert.deepEqual(ok(await api.getTree()), moved);
+});

@@ -13,6 +13,7 @@ export class Circle extends Shape {
     this.#r = Guard.number(r, 'r', 0);
   }
   get type(): string { return 'circle'; }
+  protected override describePosition(): string { return `(${this.#cx},${this.#cy})`; }
   move(dx: number, dy: number): void {
     Guard.number(dx, 'dx'); Guard.number(dy, 'dy');
     const cx = Guard.number(this.#cx + dx, 'cx');

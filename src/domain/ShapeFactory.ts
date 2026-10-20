@@ -7,6 +7,7 @@ import { Group } from './Group.js';
 import { Shape } from './Shape.js';
 import { Guard } from './Guard.js';
 import { EditorError } from './EditorError.js';
+import { SvgPresentation } from './SvgPresentation.js';
 import type { CreationSchema, CreateShapeInput } from './types.js';
 
 interface Definition extends CreationSchema {
@@ -54,20 +55,17 @@ export class ShapeFactory {
   fromSvg(type: string, id: string, attributes: Record<string, string>, content: string): Shape {
     const definition = this.definition(type);
     const geometry: Record<string, unknown> = {};
-    const common = ['fill', 'stroke', 'stroke-width'];
     for (const key of Object.keys(attributes)) {
-      if (key !== 'id' && (!definition.fields.includes(key) || definition.textFields.includes(key)) && !common.includes(key)) {
+      if (!['id', 'transform', ...SvgPresentation.attributeNames].includes(key) && (!definition.fields.includes(key) || definition.textFields.includes(key))) {
         throw new EditorError('UNSUPPORTED_SVG_FEATURE', `unsupported svg feature: ${type}.${key}`);
       }
     }
     if (!definition.textFields.length && content.trim()) throw new EditorError('INVALID_SVG', `invalid svg: unexpected text inside <${type}>`);
     for (const field of definition.fields) {
-      geometry[field] = definition.textFields.includes(field) ? content : Guard.parseNumber(attributes[field] ?? '0', field);
+      geometry[field] = definition.textFields.includes(field) ? content : Guard.parseNumber((attributes[field] ?? '0').trim().replace(/px$/, ''), field);
     }
     const shape = definition.create(id, geometry);
-    for (const key of common) if (Object.hasOwn(attributes, key)) {
-      shape.set(key, key === 'stroke-width' ? Guard.parseNumber(attributes[key]!, key) : attributes[key]);
-    }
+    shape.importPresentation(new SvgPresentation(attributes));
     return shape;
   }
 }

@@ -10,5 +10,7 @@ export class EditorSession {
     return this.#document;
   }
   replace(document: SvgDocument, path: string | null): void { this.#document = document; this.#sourcePath = path; }
-  savedTo(path: string): void { this.#sourcePath = path; }
+  // A read establishes the default path. Saving a copy must not redirect it.
+  // For a new document, the first successful save establishes its default.
+  savedTo(path: string): void { this.#sourcePath ??= path; }
 }

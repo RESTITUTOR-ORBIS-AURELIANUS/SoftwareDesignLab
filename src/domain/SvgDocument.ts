@@ -2,10 +2,11 @@ import { Shape } from './Shape.js';
 import { Group } from './Group.js';
 import { Guard } from './Guard.js';
 import { EditorError } from './EditorError.js';
-import type { ShapeView, SvgNode } from './types.js';
+import type { Attributes, ShapeView, SvgNode } from './types.js';
+import { SvgPresentation } from './SvgPresentation.js';
 
 interface Location { shape: Shape; parent: Group | null; index: number }
-export interface DocumentInfo { width: number; height: number; sourcePath: string | null; elementCount: number }
+export interface DocumentInfo { width: number; height: number; sourcePath: string | null; elementCount: number; viewBox: readonly number[]; presentation: Attributes }
 export interface DocumentView extends DocumentInfo { children: readonly ShapeView[] }
 
 /** Owns the tree and its id index. Shape behavior remains on the polymorphic nodes. */
@@ -14,12 +15,22 @@ export class SvgDocument {
   #height: number;
   #children: Shape[] = [];
   #index = new Map<string, Location>();
+  #viewBox?: readonly number[];
+  #presentation: Attributes;
 
-  constructor(width = 800, height = 600) {
+  constructor(width = 800, height = 600, viewBox?: readonly number[], presentation = new SvgPresentation()) {
     this.#width = Guard.positive(width, 'width'); this.#height = Guard.positive(height, 'height');
+    if (viewBox) {
+      if (viewBox.length !== 4) Guard.invalid('viewBox requires four numbers');
+      viewBox.forEach(value => Guard.number(value, 'viewBox'));
+      Guard.positive(viewBox[2], 'viewBox width'); Guard.positive(viewBox[3], 'viewBox height');
+      this.#viewBox = [...viewBox];
+    }
+    this.#presentation = presentation.attributes;
   }
   get canvas(): { width: number; height: number } { return { width: this.#width, height: this.#height }; }
-  info(sourcePath: string | null): DocumentInfo { return { ...this.canvas, sourcePath, elementCount: this.#index.size }; }
+  get viewBox(): readonly number[] { return this.#viewBox ? [...this.#viewBox] : [0, 0, this.#width, this.#height]; }
+  info(sourcePath: string | null): DocumentInfo { return { ...this.canvas, sourcePath, elementCount: this.#index.size, viewBox: this.viewBox, presentation: { ...this.#presentation } }; }
   view(sourcePath: string | null): DocumentView { return { ...this.info(sourcePath), children: this.#children.map(shape => shape.view(null)) }; }
   subtree(id: string): ShapeView {
     const entry = this.location(id);
@@ -144,7 +155,8 @@ export class SvgDocument {
   }
 
   clone(): SvgDocument {
-    const copy = new SvgDocument(this.#width, this.#height);
+    const copy = new SvgDocument(this.#width, this.#height, this.#viewBox,
+      new SvgPresentation(Object.fromEntries(Object.entries(this.#presentation).map(([key, value]) => [key, String(value)])), true));
     copy.#children = this.#children.map(shape => shape.clone());
     copy.rebuildIndex();
     return copy;
@@ -152,6 +164,7 @@ export class SvgDocument {
   restore(snapshot: SvgDocument): void {
     const copy = snapshot.clone();
     this.#width = copy.#width; this.#height = copy.#height;
+    this.#viewBox = copy.#viewBox; this.#presentation = copy.#presentation;
     this.#children = copy.#children; this.#index = copy.#index;
   }
   changedIds(previous: SvgDocument): string[] {
@@ -162,6 +175,6 @@ export class SvgDocument {
   }
   toSvg(): SvgNode {
     return { name: 'svg', attributes: { xmlns: 'http://www.w3.org/2000/svg', width: this.#width, height: this.#height,
-      viewBox: `0 0 ${this.#width} ${this.#height}` }, children: this.#children.map(shape => shape.toSvg()) };
+      viewBox: this.viewBox.join(' '), ...this.#presentation }, children: this.#children.map(shape => shape.toSvg()) };
   }
 }
