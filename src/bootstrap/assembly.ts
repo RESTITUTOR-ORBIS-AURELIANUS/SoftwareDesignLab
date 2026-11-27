@@ -4,7 +4,11 @@ import statsManifest from '../../plugins/stats/package.json' with { type: 'json'
 import dir from '../../plugins/dir/index.js';
 import dirManifest from '../../plugins/dir/package.json' with { type: 'json' };
 
+import box from '../../plugins/shape-box/index.js';
+import boxManifest from '../../plugins/shape-box/package.json' with { type: 'json' };
+
 export async function installOptional(loader: PluginLoader) {
   await loader.install(statsManifest, stats);
   await loader.install(dirManifest, dir);
+  await loader.install(boxManifest, box);
 }
