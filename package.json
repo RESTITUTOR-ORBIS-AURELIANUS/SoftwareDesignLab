@@ -11,7 +11,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts",
-    "check": "npm run typecheck && npm test && npm run build"
+    "check": "npm run typecheck && npm test && npm run build",
+    "verify:sessions": "npm run build && node scripts/verify-sessions.mjs"
   },
   "dependencies": {
     "@xmldom/xmldom": "^0.9.12"

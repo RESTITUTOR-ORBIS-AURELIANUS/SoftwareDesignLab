@@ -1,0 +1,15 @@
+dir
+help
+init
+stats
+create g flow
+create circle c 10 10 5 in flow
+create box b 0 0 100 40 "示例" in flow
+create text t 1 2 x
+stats
+tree
+undo
+dir
+stats
+redo
+tree

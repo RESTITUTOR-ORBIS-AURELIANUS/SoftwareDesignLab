@@ -1,0 +1,66 @@
+svg-editor 0.1 — type 'help' for commands
+[DIR]  docs
+[DIR]  plugins
+[FILE]  .hidden
+[FILE]  demo.svg
+[FILE]  package.json
+init [w] [h] — 新建画布，默认 800x600
+read <file.svg> — 读取 SVG，缺失 id 自动补全
+save [file.svg] — 保存 SVG，默认使用读入路径；新建文档使用首次保存路径
+canvas [w h] — 查看或修改画布尺寸
+create <type> <id> [params…] [in <containerId>] — 创建 rect/circle/ellipse/line/text/g
+delete <id> — 删除图形及子孙
+move <id> <dx> <dy> — 增量移动图形或容器
+scale <id> <factor> — 按原点等比缩放几何位置与尺寸
+set <id> <attr> <value> — 设置白名单属性
+group <newGid> <id1> <id2>… — 将已有图形收入新组
+ungroup <gid> — 解散非根级容器
+addto <gid> <id> — 移入已有容器末尾
+front <id> — 移到同级最前景
+back <id> — 移到同级最后景
+tree [id] — 显示带属性的结构树
+show <id> — 显示图形自身属性和父级
+help — 显示命令帮助；Ctrl-D 退出
+undo — 撤销上次编辑
+redo — 重做撤销的编辑
+stats — 按首次出现顺序统计叶子图形和容器
+dir — 列出当前工作目录中的直接子项
+
+create 参数：
+  create rect <id> <x> <y> <width> <height> [fill] [in <containerId>]
+  create circle <id> <cx> <cy> <r> [fill] [in <containerId>]
+  create ellipse <id> <cx> <cy> <rx> <ry> [fill] [in <containerId>]
+  create line <id> <x1> <y1> <x2> <y2> [stroke] [in <containerId>]
+  create text <id> <x> <y> <text> [in <containerId>]
+  create g <id> [in <containerId>]
+  create box <id> <x> <y> <width> <height> <label> [in <containerId>]
+含空格参数使用双引号；# 开头的整行是注释；Ctrl-D 退出。
+canvas 800x600 created
+(total 0, containers 0)
+g#flow created
+circle#c created in g#flow
+box#b created (g#b + rect#b-rect + text#b-label) in g#flow
+text#t created
+circle: 1  rect: 1  text: 2  (total 4, containers 2)
+svg (800x600) *
+├── g#flow *
+│   ├── circle#c  cx=10 cy=10 r=5 *
+│   └── g#b (box) *
+│       ├── rect#b-rect  x=0 y=0 w=100 h=40  fill=#4a90d9 *
+│       └── text#b-label  (20,25) "示例" *
+└── text#t  (1,2) "x" *
+text#t deleted
+[DIR]  docs
+[DIR]  plugins
+[FILE]  .hidden
+[FILE]  demo.svg
+[FILE]  package.json
+circle: 1  rect: 1  text: 1  (total 3, containers 2)
+text#t created
+svg (800x600) *
+├── g#flow *
+│   ├── circle#c  cx=10 cy=10 r=5 *
+│   └── g#b (box) *
+│       ├── rect#b-rect  x=0 y=0 w=100 h=40  fill=#4a90d9 *
+│       └── text#b-label  (20,25) "示例" *
+└── text#t  (1,2) "x" *
