@@ -66,3 +66,37 @@ test('malformed JavaScript contributions are rejected for every extension point'
     assert.match(messages.at(-1)!, /^error: plugin failed to activate: invalid/);
   }
 });
+
+test('late duplicate rolls back the whole batch, preserves earlier plugins and admits the next one', async () => {
+  const registry = new Registry(), messages: string[] = [];
+  const loader = new PluginLoader(registry, message => messages.push(message));
+  const original = { name:'existing', suffix:() => 'original' };
+  registry.register('decorators', original);
+  await loader.install({ name:'collision', contributes:{commands:['extra'], decorators:['existing']} }, {
+    activate(ctx) {
+      ctx.register('commands', { name:'extra', syntax:'extra', description:'test', async execute() { return []; } });
+      const decorator = { name:'provisional', suffix:() => 'late' };
+      ctx.register('decorators', decorator);
+      decorator.name = 'existing';
+    }
+  });
+  assert.deepEqual(messages, ['error: duplicate registration: decorators/existing']);
+  assert.deepEqual(registry.all('commands'), []);
+  assert.deepEqual(registry.all('decorators'), [original]);
+  await loader.install({ name:'next', contributes:{decorators:['next']} }, {
+    activate(ctx) { ctx.register('decorators', {name:'next', suffix:() => 'ok'}); }
+  });
+  assert.equal(registry.get('decorators','next')?.name, 'next');
+});
+
+test('only omitted manifest categories default to empty lists', async () => {
+  for (const invalid of [null, false, {}, '']) {
+    const registry = new Registry(), messages: string[] = [];
+    const loader = new PluginLoader(registry, message => messages.push(message));
+    await loader.install({name:'bad-list', contributes:{commands:invalid as never, decorators:['d']}}, {
+      activate(ctx) { ctx.register('decorators', {name:'d', suffix:() => ''}); }
+    });
+    assert.match(messages[0]!, /^error: plugin manifest mismatch: bad-list /);
+    assert.deepEqual(registry.all('decorators'), []);
+  }
+});

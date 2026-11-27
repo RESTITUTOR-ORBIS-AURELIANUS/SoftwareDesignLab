@@ -1,7 +1,7 @@
 import { Registry } from '../extensions/Registry.js';
 import { ShapeFactory } from '../domain/ShapeFactory.js';
 import { registerShapes } from '../../plugins/base/shapes.js';
-import { BuiltinCommands } from '../../plugins/base/commands.js';
+import { BuiltinCommands } from '../../plugins/base/BuiltinCommands.js';
 import { EditorApi } from '../application/EditorApi.js';
 import { XmlSvgCodec } from '../infrastructure/XmlSvgCodec.js';
 import type { DocumentStore } from '../application/ports/DocumentStore.js';

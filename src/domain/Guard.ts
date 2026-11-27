@@ -49,8 +49,13 @@ export class Guard {
     for (const key of required) if (!Object.hasOwn(record, key) || record[key] === undefined) this.invalid(`missing field: ${key}`);
   }
 
+  static decimal(value: string): number | undefined {
+    return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value) ? Number(value) : undefined;
+  }
+
   static parseNumber(value: string, name: string): number {
-    if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value)) this.invalid(`${name} must be a number`);
-    return this.number(Number(value), name);
+    const number = this.decimal(value);
+    if (number === undefined) this.invalid(`${name} must be a number`);
+    return this.number(number, name);
   }
 }

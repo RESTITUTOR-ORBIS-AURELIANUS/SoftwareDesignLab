@@ -112,7 +112,14 @@ export class EditorApi {
   deleteShape(input: { id: string }) { return this.edit(input, ['id'], doc => new DeleteCommand(doc, input.id)); }
   moveShape(input: { id: string; dx: number; dy: number }) { return this.edit(input, ['id', 'dx', 'dy'], doc => new MoveCommand(doc, input.id, input.dx, input.dy)); }
   scaleShape(input: { id: string; factor: number }) { return this.edit(input, ['id', 'factor'], doc => new ScaleCommand(doc, input.id, input.factor)); }
-  setAttribute(input: { id: string; attribute: string; value: unknown }) { return this.edit(input, ['id', 'attribute', 'value'], doc => new SetCommand(doc, input.id, input.attribute, input.value, this.extensions.all('attributes'))); }
+  setAttribute(input: { id: string; attribute: string; value: unknown }, format: 'typed' | 'text' = 'typed') {
+    return this.edit(input, ['id', 'attribute', 'value'], doc => {
+      const value = format === 'text' && typeof input.value === 'string'
+        ? this.factory.attributeFromText(doc.find(input.id).type, input.attribute, input.value)
+        : input.value;
+      return new SetCommand(doc, input.id, input.attribute, value, this.extensions.all('attributes'));
+    });
+  }
   groupShapes(input: { newGroupId: string; ids: string[] }) { return this.edit(input, ['newGroupId', 'ids'], doc => new GroupCommand(doc, input.newGroupId, input.ids)); }
   ungroupShape(input: { id: string }) { return this.edit(input, ['id'], doc => new UngroupCommand(doc, input.id)); }
   addToGroup(input: { groupId: string; id: string }) { return this.edit(input, ['groupId', 'id'], doc => new AddToCommand(doc, input.groupId, input.id)); }

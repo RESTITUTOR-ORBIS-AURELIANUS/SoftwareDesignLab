@@ -3,6 +3,7 @@ import { dirname, resolve, isAbsolute, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { resolve as resolveModule } from 'import-meta-resolve';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { DuplicateRegistrationError } from '../../extensions/DuplicateRegistrationError.js';
 import { Registry, categories, extensionName } from '../../extensions/Registry.js';
 import type { Manifest, Plugin, PluginContext, Category, Contributions } from '../../extensions/contracts.js';
 
@@ -21,32 +22,36 @@ export class PluginLoader {
 
   async install(manifest: Manifest, plugin: Plugin, options?: unknown) {
     const staged = new Registry();
-    let duplicate: string | undefined;
+    let duplicate: DuplicateRegistrationError | undefined;
     const ctx: PluginContext = {
       register: <K extends Category>(category: K, extension: Contributions[K]) => {
         const name = extensionName(category, extension);
         if (this.registry.get(category, name) || staged.get(category, name)) {
-          duplicate = category + '/' + name;
-          throw new Error('duplicate registration: ' + duplicate);
+          duplicate = new DuplicateRegistrationError(category, name);
+          throw duplicate;
         }
         staged.register(category, extension);
       }
     };
     try {
       await plugin.activate(ctx, options);
-      if (duplicate) throw new Error('duplicate registration: ' + duplicate);
+      if (duplicate) throw duplicate;
       const declared = manifest.contributes;
       const actual = Object.fromEntries(categories.map(c => [c, staged.all(c).map(e => extensionName(c, e)).sort()]));
       const valid = object(declared) && Object.keys(declared).every(c => categories.includes(c as Category)) &&
-        categories.every(c => Array.isArray(declared[c] ?? []) && JSON.stringify([...(declared[c] ?? [])].sort()) === JSON.stringify(actual[c]));
+        categories.every(c => {
+          const names = Object.hasOwn(declared, c) ? declared[c] : [];
+          return Array.isArray(names) && names.every(name => typeof name === 'string') &&
+            JSON.stringify([...names].sort()) === JSON.stringify(actual[c]);
+        });
       if (!valid) {
         this.report(`error: plugin manifest mismatch: ${manifest.name} (declared: ${JSON.stringify(declared)}, registered: ${JSON.stringify(actual)})`);
         return;
       }
-      for (const category of categories)
-        for (const extension of staged.all(category)) this.registry.register(category, extension);
+      this.registry.commit(staged);
     } catch (error) {
-      this.report(duplicate ? 'error: duplicate registration: ' + duplicate :
+      const failure = duplicate ?? error;
+      this.report(failure instanceof DuplicateRegistrationError ? 'error: ' + failure.message :
         `error: plugin failed to activate: ${manifest.name} (${reason(error)})`);
     }
   }
@@ -59,10 +64,11 @@ export class PluginLoader {
       entries = config.plugins;
     } catch { this.report('error: invalid plugin config'); return; }
     const base = dirname(resolve(file));
-    for (const entry of entries) if (entry.enabled !== false) await this.load(base, entry);
+    for (const entry of entries) await this.load(base, entry);
   }
 
-  private async load(base: string, entry: Entry) {
+  async load(base: string, entry: Entry, importEntry?: () => Promise<{ default: Plugin }>) {
+    if (entry.enabled === false) return;
     const spec = entry.module;
     let name = spec;
     try {
@@ -86,13 +92,13 @@ export class PluginLoader {
       if (!manifestPath) { this.report('error: plugin not found: ' + spec); return; }
       const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
       name = manifest.name ?? spec;
-      if (!resolvedEntry) {
+      if (!importEntry && !resolvedEntry) {
         if (import.meta.url.endsWith('.ts') && manifest.source) resolvedEntry = resolve(dirname(manifestPath), manifest.source);
         else if (spec.startsWith('.') || isAbsolute(spec)) resolvedEntry = resolve(dirname(manifestPath), manifest.main ?? 'index.js');
         else resolvedEntry = fileURLToPath(resolveModule(spec, pathToFileURL(join(base, 'package.json')).href));
       }
-      const module = await import(pathToFileURL(resolvedEntry).href);
-      if (!module.default) { this.report('error: plugin has no default export: ' + spec); return; }
+      const module = importEntry ? await importEntry() : await import(pathToFileURL(resolvedEntry!).href);
+      if (!Object.hasOwn(module, 'default')) { this.report('error: plugin has no default export: ' + spec); return; }
       await this.install(manifest, module.default, entry.options);
     } catch (error) { this.report(`error: plugin failed to activate: ${name} (${reason(error)})`); }
   }

@@ -62,3 +62,16 @@ test('query plugins register independently, observe DFS order and preserve the c
   assert.deepEqual(await api.getTree(), before);
   assert.match((await cli.execute('redo'))[0]!, /moved/);
 });
+
+test('dir prints exactly one physical line per directory entry, including multiline filenames', async () => {
+  const path = await mkdtemp(join(tmpdir(), 'svg-dir-lines-'));
+  try {
+    const names = ['a\nb', 'c\rd', 'e\r\nf', 'g\u2028h', 'i\u2029j', 'ordinary'];
+    for (const name of names) await writeFile(join(path, name), '');
+    const command = new DirCommand(new NodeDirectoryReader(path));
+    const lines = await command.execute([]);
+    assert.deepEqual(lines, ['[FILE]  "a\\nb"', '[FILE]  "c\\rd"', '[FILE]  "e\\r\\nf"',
+      '[FILE]  "g\\u2028h"', '[FILE]  "i\\u2029j"', '[FILE]  ordinary']);
+    assert.equal(lines.join('\n').split(/[\r\n\u2028\u2029]/u).length, names.length);
+  } finally { await rm(path, { recursive:true, force:true }); }
+});

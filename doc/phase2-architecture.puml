@@ -10,8 +10,8 @@ skinparam ArrowColor #475569
 top to bottom direction
 
 component "Bootstrap\nmain / createEditor" as boot
-component "Static assembly\ninstallOptional" as assembly
-component "PluginLoader\nconfig / install" as loader
+component "Code assembly\ninstallOptional" as assembly
+component "PluginLoader\nload / install" as loader
 component "Plugin packages\nbase / stats / dir / shape-box / tree-star" as packs
 component "CLI\nDispatcher / Presenter" as cli
 component "EditorApi\nEditCommand / History" as api
@@ -24,10 +24,10 @@ boot --> api
 boot --> io
 boot --> assembly
 boot --> loader
-assembly --> packs : static imports
-assembly --> loader : install
+assembly ..> packs : typed import callbacks
+assembly --> loader : load one plugin
 loader ..> packs : dynamic import from config
-loader --> registry : validate and register
+loader --> registry : publish validated batch
 packs --> registry : implement contracts
 packs --> domain : public SDK
 cli --> registry : commands / tree labels

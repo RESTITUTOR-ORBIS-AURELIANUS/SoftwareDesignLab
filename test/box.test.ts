@@ -100,3 +100,44 @@ test('ambiguous and failing handlers keep document and redo stack intact; fallba
   assert.equal(await run('redo'),'box#b moved by (1,0)');
   assert.match(await run('show b-rect'),/fill=red/);
 });
+
+test('one successful multi-part attribute edit has one undo unit and one redo unit', async () => {
+  const { api, run } = editor();
+  await run('init');
+  await run('create box b 0 0 30 15 before');
+  api.extensions.register('attributes', {
+    name:'theme', handles:(target, attr) => target.type === 'box' && attr === 'theme',
+    apply(target) {
+      target.children[0]!.set('fill', 'green');
+      target.children[1]!.set('text', 'after');
+      return 'theme applied';
+    }
+  });
+  const before = await run('tree');
+  const depth = (await api.getTree()).history.undoDepth;
+  assert.equal(await run('set b theme light'), 'theme applied');
+  const after = await run('tree');
+  assert.match(after, /fill=green/);
+  assert.match(after, /"after"/);
+  assert.equal((await api.getTree()).history.undoDepth, depth + 1);
+  await run('undo');
+  assert.equal(await run('tree'), before);
+  assert.equal((await api.getTree()).history.undoDepth, depth);
+  await run('redo');
+  assert.equal(await run('tree'), after);
+});
+
+test('text conversion uses the target schema even when another provider has a numeric label', async () => {
+  const { api, run } = editor();
+  api.extensions.register('shapes', {
+    type:'gauge', fields:['label'], textFields:[],
+    create() { return assert.fail('setting a box label must not construct a gauge'); }
+  });
+  await run('init');
+  await run('create box b 0 0 30 15 old');
+  assert.equal(await run('set b label "007"'), 'box#b label updated: "007"');
+  assert.match(await run('tree b'), /"007"/);
+  assert.match(await run('set b-rect width 007'), /width=7/);
+  assert.match(await run('set b-rect stroke-width 2.5'), /stroke-width=2.5/);
+  assert.match(await run('set b-rect stroke-width invalid'), /^error:/);
+});

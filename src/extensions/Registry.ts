@@ -1,5 +1,7 @@
 import type { Category, Contributions } from './contracts.js';
 
+import { DuplicateRegistrationError } from './DuplicateRegistrationError.js';
+
 export const categories: readonly Category[] = ['shapes','commands','decorators','attributes'];
 
 export function extensionName(category: Category, extension: Contributions[Category]): string {
@@ -28,17 +30,36 @@ function validate(category: Category, extension: Contributions[Category]) {
 }
 
 export class Registry {
-  private readonly tables: { [K in Category]: Map<string, Contributions[K]> } = {
+  private tables: { [K in Category]: Map<string, Contributions[K]> } = {
     shapes: new Map(), commands: new Map(), decorators: new Map(), attributes: new Map()
   };
 
   all<K extends Category>(category: K): Contributions[K][] { return [...this.tables[category].values()]; }
   get<K extends Category>(category: K, name: string): Contributions[K] | undefined { return this.tables[category].get(name); }
 
+  commit(staged: Registry): void {
+    // Validate the whole batch against the latest live state, including other completed installs.
+    const next = new Registry();
+    next.tables = {
+      shapes: new Map(this.tables.shapes),
+      commands: new Map(this.tables.commands),
+      attributes: new Map(this.tables.attributes),
+      decorators: new Map(this.tables.decorators)
+    };
+    for (const category of categories) {
+      for (const [registeredName, extension] of staged.tables[category]) {
+        next.register(category, extension);
+        if (next.get(category, registeredName) !== extension)
+          throw new Error('registration name changed: ' + category + '/' + registeredName);
+      }
+    }
+    this.tables = next.tables;
+  }
+
   register<K extends Category>(category: K, extension: Contributions[K]): void {
     const name = extensionName(category, extension);
     validate(category, extension);
-    if (this.get(category, name)) throw new Error('duplicate registration: ' + category + '/' + name);
+    if (this.get(category, name)) throw new DuplicateRegistrationError(category, name);
     this.tables[category].set(name, extension);
   }
 }

@@ -1,10 +1,6 @@
 import { Circle, Ellipse, Group, Guard, Line, Rect, Text } from '../../src/extensions/index.js';
-import type { CreationSchema, PluginContext, Shape, ShapeProvider } from '../../src/extensions/index.js';
-
-class BasicShapeProvider implements ShapeProvider {
-  constructor(readonly type: string, readonly fields: readonly string[], readonly textFields: readonly string[],
-    readonly create: (id: string, fields: Record<string,unknown>) => Shape, readonly optionalStyle?: string) {}
-}
+import type { CreationSchema, PluginContext, ShapeProvider } from '../../src/extensions/index.js';
+import { BasicShapeProvider } from './BasicShapeProvider.js';
 
 export function registerShapes(ctx: PluginContext) {
   const definitions: (CreationSchema & Pick<ShapeProvider,'create'>)[] = [

@@ -18,6 +18,16 @@ export class ShapeFactory {
       ({ type, fields: [...fields], textFields: [...textFields], optionalStyle }));
   }
 
+  attributeFromText(type: string, attribute: string, text: string): string | number {
+    const schema = this.registry.get('shapes', type);
+    const numeric = attribute === 'stroke-width' ||
+      (schema?.fields.includes(attribute) && !schema.textFields.includes(attribute));
+    if (!numeric) return text;
+    const number = Guard.decimal(text);
+    // The target shape or handler supplies the error for an invalid or unsupported value.
+    return number !== undefined && Number.isFinite(number) ? number : text;
+  }
+
   private definition(type: string): ShapeProvider {
     const definition = this.registry.get('shapes', type);
     if (!definition) throw new EditorError('UNKNOWN_SHAPE_TYPE', `unknown shape type: ${type} (is the plugin loaded?)`);

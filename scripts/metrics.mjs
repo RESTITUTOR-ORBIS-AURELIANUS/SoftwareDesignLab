@@ -24,8 +24,18 @@ function responsibility(path, symbols) {
     contracts:'定义扩展点、清单和激活上下文', builtin:'导出内置命令使用的 CLI 服务',
     LocalDocumentStore:'解析文件路径并原子替换文件', XmlSvgCodec:'在 SVG XML 与文档模型之间转换',
     DirectoryReader:'将目录枚举转换为目录项列表', Outline:'将 XML 源码映射为带范围的树',
-    extension:'向 VS Code 注册装饰和符号提供器'
+    extension:'向 VS Code 注册装饰和符号提供器',
+    SvgBadge:'将文件属性转换为 Explorer 标记', SvgSymbols:'将源码范围和层级转换为大纲符号',
+    Box:'维护复合图形的必需子节点', BoxProvider:'创建或从 SVG 分组还原复合图形',
+    BoxTypeLabel:'为复合图形输出类型标签', BoxAttributes:'将复合图形属性转发给子部件',
+    DirCommand:'排序并逐行显示目录项', StatsCommand:'按树的遍历顺序统计图形',
+    ModifiedStar:'比较保存点并向祖先传播修改标记', NodeDirectoryReader:'适配 Node 目录枚举',
+    BasicShapeProvider:'为基础图形提供创建规则', BuiltinCommand:'将命令语法和执行方法组合为注册项',
+    BuiltinCommands:'装配基础 CLI 命令', DuplicateRegistrationError:'标识注册项的重名错误'
   };
+  if (name === 'commands' && !symbols.length) return '导出内置命令入口';
+  if (name === 'DirectoryReader' && !symbols.includes('NodeDirectoryReader')) return '定义目录读取接口和目录项';
+  if (name === 'index' && path.startsWith('plugins/') && !symbols.length) return '注册本包的扩展项';
   if (name === 'index') return ({
     'plugins/stats/index.ts':'深度优先统计图形与容器', 'plugins/dir/index.ts':'排序并输出当前目录',
     'plugins/shape-box/index.ts':'复合图形模板、属性传播、读回和类型标签',
