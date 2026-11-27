@@ -6,6 +6,7 @@ export interface SvgNode {
   readonly text?: string;
 }
 export interface ShapeView {
+  readonly container: boolean;
   readonly id: string;
   readonly type: string;
   readonly parentId: string | null;

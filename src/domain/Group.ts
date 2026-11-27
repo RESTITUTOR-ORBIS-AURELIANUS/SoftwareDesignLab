@@ -7,6 +7,7 @@ export class Group extends Shape {
   constructor(id: string) { super(id); }
   assertDetachable(_child: Shape): void {}
   assertUngroupable(): void {}
+  override get container(): boolean { return true; }
   get type(): string { return 'g'; }
   override get children(): readonly Shape[] { return [...this.#children]; }
   override normalizeTransform(): void { /* The decoder applies the composed transform to each leaf once. */ }

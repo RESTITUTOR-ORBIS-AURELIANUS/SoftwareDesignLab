@@ -20,6 +20,7 @@ export abstract class Shape {
   createdMessage(parent?: string | null): string {
     return this.label + ' created' + (parent == null ? '' : ' in g#' + parent);
   }
+  get container(): boolean { return false; }
   get label(): string { return `${this.type}#${this.id}`; }
   get children(): readonly Shape[] { return []; }
 
@@ -62,7 +63,7 @@ export abstract class Shape {
   }
 
   view(parentId: string | null): ShapeView {
-    return { id: this.id, type: this.type, parentId, attributes: this.attributes,
+    return { id: this.id, type: this.type, container: this.container, parentId, attributes: this.attributes,
       children: this.children.map(child => child.view(this.id)), summary: this.summary };
   }
 
