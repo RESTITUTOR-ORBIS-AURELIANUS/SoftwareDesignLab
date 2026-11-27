@@ -9,3 +9,7 @@ export { Rect } from '../domain/Rect.js';
 export { Text } from '../domain/Text.js';
 export { Guard } from '../domain/Guard.js';
 export { EditorError } from '../domain/EditorError.js';
+export { Circle } from '../domain/Circle.js';
+export { Ellipse } from '../domain/Ellipse.js';
+export { Line } from '../domain/Line.js';
+export type { CreationSchema } from '../domain/types.js';

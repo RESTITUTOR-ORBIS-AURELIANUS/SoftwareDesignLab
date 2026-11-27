@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { dirname, resolve, isAbsolute, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { Registry, categories } from '../../extensions/Registry.js';
+import { Registry, categories, extensionName } from '../../extensions/Registry.js';
 import type { Manifest, Plugin, PluginContext, Category, Contributions } from '../../extensions/contracts.js';
 
 interface Entry { module: string; options?: unknown; enabled?: boolean }
@@ -23,7 +23,7 @@ export class PluginLoader {
     let duplicate: string | undefined;
     const ctx: PluginContext = {
       register: <K extends Category>(category: K, extension: Contributions[K]) => {
-        const name = 'type' in extension ? extension.type : extension.name;
+        const name = extensionName(category, extension);
         if (this.registry.get(category, name) || staged.get(category, name)) {
           duplicate = category + '/' + name;
           throw new Error('duplicate registration: ' + duplicate);
@@ -35,7 +35,7 @@ export class PluginLoader {
       await plugin.activate(ctx, options);
       if (duplicate) throw new Error('duplicate registration: ' + duplicate);
       const declared = manifest.contributes;
-      const actual = Object.fromEntries(categories.map(c => [c, staged.all(c).map(e => 'type' in e ? e.type : e.name).sort()]));
+      const actual = Object.fromEntries(categories.map(c => [c, staged.all(c).map(e => extensionName(c, e)).sort()]));
       const valid = object(declared) && Object.keys(declared).every(c => categories.includes(c as Category)) &&
         categories.every(c => Array.isArray(declared[c] ?? []) && JSON.stringify([...(declared[c] ?? [])].sort()) === JSON.stringify(actual[c]));
       if (!valid) {

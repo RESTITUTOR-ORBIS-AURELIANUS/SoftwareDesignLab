@@ -1,13 +1,7 @@
-import { EditorApi } from '../../src/application/EditorApi.js';
-import { Tokenizer } from '../../src/cli/Tokenizer.js';
-import type { Token } from '../../src/cli/Tokenizer.js';
-import { Arguments } from '../../src/cli/Arguments.js';
-import { CreateArguments } from '../../src/cli/CreateArguments.js';
-import { TerminalPresenter } from '../../src/cli/TerminalPresenter.js';
-import { CliError } from '../../src/cli/CliError.js';
-
+import type { Command, PluginContext, Token } from '../../src/extensions/index.js';
+import { Arguments, CliError, CreateArguments, TerminalPresenter, type EditorFacade } from '../../src/extensions/builtin.js';
 import { CommandCatalog } from './CommandCatalog.js';
-import type { Command, PluginContext } from '../../src/extensions/contracts.js';
+
 class BuiltinCommand implements Command {
   constructor(readonly name: string, readonly syntax: string, readonly description: string,
     readonly execute: (args: Token[]) => Promise<string[]>) {}
@@ -16,7 +10,7 @@ export class BuiltinCommands {
   readonly #presenter = new TerminalPresenter();
   readonly #handlers: Map<string, (args: Token[]) => Promise<string[]>>;
 
-  constructor(private readonly api: EditorApi) {
+  constructor(api: EditorFacade) {
     const present = this.#presenter;
     this.#handlers = new Map([
       ['init', async args => {

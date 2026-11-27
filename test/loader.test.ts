@@ -45,3 +45,21 @@ test('configuration discovery, options, category validation and atomic activatio
     }
   } finally { await rm(dir,{recursive:true,force:true}); }
 });
+
+test('malformed JavaScript contributions are rejected for every extension point', async () => {
+  const registry = new Registry();
+  const messages: string[] = [];
+  const loader = new PluginLoader(registry, message => messages.push(message));
+  for (const [category, extension] of [
+    ['shapes', {type:'bad', create:()=>null}],
+    ['commands', {name:'bad', execute:()=>[]}],
+    ['attributes', {name:'bad', handles:()=>true}],
+    ['decorators', {name:'bad'}]
+  ] as const) {
+    await loader.install({name:'invalid',contributes:{[category]:['bad']}}, {
+      activate(ctx) { ctx.register(category,extension as never); }
+    });
+    assert.deepEqual(registry.all(category),[]);
+    assert.match(messages.at(-1)!, /^error: plugin failed to activate: invalid/);
+  }
+});

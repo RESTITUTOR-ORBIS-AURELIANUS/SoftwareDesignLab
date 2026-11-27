@@ -15,7 +15,10 @@ export class CommandDispatcher {
       const name = tokens[0]!.value;
       const handler = this.api.extensions.get('commands', name);
       if (!handler) throw new CliError(`unknown command: ${name}`);
-      return await handler.execute(tokens.slice(1), this.api);
+      const output = await handler.execute(tokens.slice(1), { getTree: () => this.api.getTree() });
+      if (!Array.isArray(output) || !output.every(line => typeof line === 'string'))
+        throw new CliError('invalid command output: ' + name);
+      return output;
     } catch (error) {
       return [this.#presenter.singleLine(`error: ${error instanceof Error ? error.message : 'internal cli error'}`)];
     }

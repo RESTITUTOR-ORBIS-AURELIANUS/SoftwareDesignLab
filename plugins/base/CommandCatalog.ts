@@ -1,4 +1,4 @@
-import type { CommandHelp } from '../../src/application/types.js';
+import type { CommandHelp } from '../../src/extensions/builtin.js';
 
 export class CommandCatalog {
   static list(): CommandHelp[] {
