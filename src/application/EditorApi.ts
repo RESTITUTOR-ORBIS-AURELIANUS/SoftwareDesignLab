@@ -28,7 +28,12 @@ export class EditorApi {
 
   get extensions() { return this.factory.registry; }
   private checkpoint(document: SvgDocument) {
-    for (const decorator of this.extensions.all('decorators')) decorator.checkpoint?.(document.view(this.#session.sourcePath));
+    const warnings = [];
+    for (const decorator of this.extensions.all('decorators')) {
+      try { decorator.checkpoint?.(document.view(this.#session.sourcePath)); }
+      catch { warnings.push({ code: 'DECORATOR_FAILED', message: 'decorator checkpoint failed: ' + decorator.name }); }
+    }
+    return warnings;
   }
 
   // Static metadata, independent of session state; returns copies, never domain objects.
@@ -52,8 +57,9 @@ export class EditorApi {
     return this.run(() => {
       Guard.keys(input, ['width', 'height']);
       const document = new SvgDocument(input.width, input.height);
-      this.#session.replace(document, null); this.#history.barrier(); this.checkpoint(document);
-      return { data: document.info(null), message: `canvas ${document.canvas.width}x${document.canvas.height} created` };
+      this.#session.replace(document, null); this.#history.barrier();
+      const warnings = this.checkpoint(document);
+      return { data: document.info(null), warnings, message: `canvas ${document.canvas.width}x${document.canvas.height} created` };
     });
   }
   read(input: { path: string }) {
@@ -61,8 +67,8 @@ export class EditorApi {
       Guard.keys(input, ['path'], ['path']); Guard.string(input.path, 'path');
       const file = await this.store.read(input.path);
       const decoded = this.codec.decode(file.contents);
-      this.#session.replace(decoded.document, file.path); this.#history.barrier(); this.checkpoint(decoded.document);
-      return { data: decoded.document.info(file.path), warnings: decoded.warnings,
+      this.#session.replace(decoded.document, file.path); this.#history.barrier();
+      return { data: decoded.document.info(file.path), warnings: [...decoded.warnings, ...this.checkpoint(decoded.document)],
         message: `read ${input.path} (${decoded.document.info(file.path).elementCount} elements)` };
     });
   }
@@ -74,8 +80,9 @@ export class EditorApi {
       if (path === null) throw new EditorError('SAVE_PATH_REQUIRED', "no save path. use 'save <file.svg>' first");
       const contents = this.codec.encode(document);
       const savedPath = await this.store.write(path, contents);
-      this.#session.savedTo(savedPath); this.#history.barrier(); this.checkpoint(document);
-      return { data: document.info(this.#session.sourcePath), message: `saved to ${path} (${document.info(this.#session.sourcePath).elementCount} elements)` };
+      this.#session.savedTo(savedPath); this.#history.barrier();
+      const warnings = this.checkpoint(document);
+      return { data: document.info(this.#session.sourcePath), warnings, message: `saved to ${path} (${document.info(this.#session.sourcePath).elementCount} elements)` };
     });
   }
   getCanvas() {

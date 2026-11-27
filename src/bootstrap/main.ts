@@ -10,5 +10,5 @@ const loader = new PluginLoader(api.extensions, message => console.log(message))
 const args = process.argv.slice(2);
 if (args.length === 0) await installOptional(loader);
 else if (args.length === 2 && args[0] === '--config') await loader.config(args[1]!);
-else console.log('error: invalid plugin config');
+else if (args.length !== 1 || args[0] !== '--base') console.log('error: invalid plugin config');
 await new Repl(new CommandDispatcher(api)).run(process.stdin, process.stdout, Boolean(process.stdin.isTTY && process.stdout.isTTY));

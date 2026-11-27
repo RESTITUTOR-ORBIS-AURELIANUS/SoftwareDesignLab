@@ -50,7 +50,7 @@ export abstract class Shape {
     throw new EditorError('UNKNOWN_ATTRIBUTE', `unknown attribute: ${attribute}`);
   }
 
-  protected copyStylesTo<T extends Shape>(target: T): T {
+  copyStylesTo<T extends Shape>(target: T): T {
     Object.assign(target.#styles, this.#styles);
     return target;
   }

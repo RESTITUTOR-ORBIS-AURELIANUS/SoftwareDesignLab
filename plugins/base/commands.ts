@@ -14,14 +14,9 @@ class BuiltinCommand implements Command {
 }
 export class BuiltinCommands {
   readonly #presenter = new TerminalPresenter();
-  readonly #create: CreateArguments;
-  readonly #numericAttributes: Set<string>;
   readonly #handlers: Map<string, (args: Token[]) => Promise<string[]>>;
 
   constructor(private readonly api: EditorApi) {
-    const schemas = api.creationSchemas;
-    this.#create = new CreateArguments(schemas);
-    this.#numericAttributes = new Set(['stroke-width', ...schemas.flatMap(schema => schema.fields.filter(field => !schema.textFields.includes(field)))]);
     const present = this.#presenter;
     this.#handlers = new Map([
       ['init', async args => {
@@ -35,7 +30,7 @@ export class BuiltinCommands {
         Arguments.count(args, 2);
         return present.present(await api.resizeCanvas({ width: Arguments.number(args[0]!.value), height: Arguments.number(args[1]!.value) }));
       }],
-      ['create', async args => present.present(await api.createShape(this.#create.parse(args)))],
+      ['create', async args => present.present(await api.createShape(new CreateArguments(api.creationSchemas).parse(args)))],
       ['delete', async args => { Arguments.count(args, 1); return present.present(await api.deleteShape({ id: args[0]!.value })); }],
       ['move', async args => { Arguments.count(args, 3); return present.present(await api.moveShape({ id: args[0]!.value, dx: Arguments.number(args[1]!.value), dy: Arguments.number(args[2]!.value) })); }],
       ['scale', async args => { Arguments.count(args, 2); return present.present(await api.scaleShape({ id: args[0]!.value, factor: Arguments.number(args[1]!.value) })); }],
@@ -43,7 +38,7 @@ export class BuiltinCommands {
         Arguments.count(args, 3);
         const attribute = args[1]!.value;
         let value: string | number = args[2]!.value;
-        if (this.#numericAttributes.has(attribute)) {
+        if (attribute === 'stroke-width' || api.creationSchemas.some(schema => schema.fields.includes(attribute) && !schema.textFields.includes(attribute))) {
           // Let the target shape reject unknown attributes before validating their values.
           try { value = Arguments.number(value); } catch (error) { if (!(error instanceof CliError)) throw error; }
         }
@@ -56,7 +51,7 @@ export class BuiltinCommands {
       ['back', async args => { Arguments.count(args, 1); return present.present(await api.sendToBack({ id: args[0]!.value })); }],
       ['tree', async args => { Arguments.count(args, 0, 1); return present.present(await api.getTree({ id: args[0]?.value }), data => present.tree(data, api.extensions.all('decorators'))); }],
       ['show', async args => { Arguments.count(args, 1); return present.present(await api.getShape({ id: args[0]!.value }), data => present.shape(data)); }],
-      ['help', async args => { Arguments.count(args, 0); return present.present(await api.help(), data => present.help(data, schemas)); }],
+      ['help', async args => { Arguments.count(args, 0); return present.present(await api.help(), data => present.help(data, api.creationSchemas)); }],
       ['undo', async args => { Arguments.count(args, 0); return present.present(await api.undo()); }],
       ['redo', async args => { Arguments.count(args, 0); return present.present(await api.redo()); }],
     ]);
