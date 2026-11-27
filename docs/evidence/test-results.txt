@@ -1,0 +1,106 @@
+Tested commit  4fd835bd6c622361de766d9cb7091b615fffc3eb
+Run date       2026-11-27 (Asia/Shanghai)
+Environment    macOS 27.2.1 arm64, Node.js v25.8.0, npm 11.11.0
+
+$ npm run check
+> svg-editor-lab1@0.1.0 check
+> npm run typecheck && npm test && npm run build
+
+
+> svg-editor-lab1@0.1.0 typecheck
+> tsc --noEmit
+
+
+> svg-editor-lab1@0.1.0 test
+> tsx --test test/*.test.ts
+
+✔ box activates, edits its parts, labels its tree row and restores a decoded group in isolation (1.815417ms)
+✔ box creation, nested moves, labels and fills each round-trip as a single undo unit (3.901542ms)
+✔ subtree id collisions and attempts to separate required parts preserve history and content (7.308375ms)
+✔ SVG group promotion preserves nesting, order and presentation, with predictable downgrade and atomic rejection (10.41425ms)
+✔ ambiguous and failing handlers keep document and redo stack intact; fallback stays available (0.557708ms)
+✔ one successful multi-part attribute edit has one undo unit and one redo unit (0.385291ms)
+✔ text conversion uses the target schema even when another provider has a numeric label (0.3615ms)
+✔ tokenizer preserves quoted spaces, empty text, escapes, colors and literal in (1.271125ms)
+✔ CLI handles all creation schemas, set types, errors, comments and query formatting (6.499334ms)
+✔ assignment section 6 transcript replays with only its two deliberate errors (12.105792ms)
+✔ assignment flowchart produces eight elements with the expected geometry and Chinese label (1.477792ms)
+✔ actual npm CLI handles piped input and exits cleanly at EOF (261.385625ms)
+✔ success feedback matches the assignment section 6 transcript (1.332125ms)
+✔ success feedback matches the assignment section 6.1 version A transcript (0.849333ms)
+✔ show follows the assignment geometry line and paint formatting (0.176792ms)
+✔ every edit has specific undo feedback and redo repeats the original result (1.452791ms)
+✔ all six classes implement independent clones and polymorphic geometry (1.380083ms)
+✔ nested Composite moves each leaf once and snapshots restore topology (4.678959ms)
+✔ group preserves document order, supports LCA placement, and ungroup restores slot (0.354ms)
+✔ invalid tree operations are rejected before mutation (0.240667ms)
+✔ Command snapshots implement exact undo/redo, preserve failed branches, and clear successful branches (5.766292ms)
+✔ every edit is one history unit including group/delete/reparent/order and noop (2.307708ms)
+✔ overflow halfway through Composite rolls back the entire tree and leaves redo intact (0.470209ms)
+✔ IO barriers, failed IO, default save path and canvas query follow the contract (3.7215ms)
+✔ queued read followed by edit does not race and query DTO mutation cannot alter document (2.555291ms)
+✔ runtime API validation rejects invalid fields, ids, attributes and cyclic trees atomically (0.400667ms)
+✔ save-as preserves the read path and subsequent bare save updates the original file (1.126875ms)
+✔ a new document establishes its default on the first successful save and init resets it (0.253ms)
+✔ imported transforms, presentation and viewBox survive edits and history without widening set (1.660458ms)
+✔ configuration discovery, options, category validation and atomic activation (71.016708ms)
+✔ malformed JavaScript contributions are rejected for every extension point (0.276833ms)
+✔ late duplicate rolls back the whole batch, preserves earlier plugins and admits the next one (0.173333ms)
+✔ only omitted manifest categories default to empty lists (0.139208ms)
+✔ dir sorts mixed and hidden entries deterministically, handles empty and failed reads (1.232541ms)
+✔ Node directory adapter reads only direct children and never follows symbolic links (15.565041ms)
+✔ query plugins register independently, observe DFS order and preserve the complete session (4.166333ms)
+✔ dir prints exactly one physical line per directory entry, including multiline filenames (8.168417ms)
+✔ modified-star compares content to last successful checkpoint including ancestors and root (10.041709ms)
+✔ decorators compose in registration order, and a read-only command leaves dirty state intact (8.1855ms)
+✔ successful and failed dir preserve dirty labels and a pending redo (0.645875ms)
+✔ CLI isolates optional module evaluation in base, code and configuration modes (1116.038083ms)
+✔ SVG round-trip preserves all shapes, nested order, omitted paint, and escaped text (4.564875ms)
+✔ missing ids avoid explicit ids anywhere in document and warn in preorder (0.601333ms)
+✔ invalid XML, duplicate ids and unsupported SVG features fail instead of silently losing data (1.465666ms)
+✔ all assignment XML examples import and round-trip, including nested transforms and text styling (3.542875ms)
+✔ transform composition respects list order, ancestry and leaf transforms (0.305875ms)
+✔ flattening scales inherited and default stroke widths and font sizes (0.175042ms)
+✔ inline presentation has CSS precedence and remains editable after normalization (0.284625ms)
+✔ independent viewBox and root presentation survive clone, restore, resize and SVG round-trip (0.261917ms)
+✔ unsupported or malformed transforms and styles are rejected without silent data loss (0.536958ms)
+✔ atomic file store resolves paths, replaces whole files and cleans up failed writes (8.8665ms)
+ℹ tests 51
+ℹ suites 0
+ℹ pass 51
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1327.469167
+
+> svg-editor-lab1@0.1.0 build
+> tsc -p tsconfig.build.json
+
+
+> svg-editor-lab1@0.1.0 postbuild
+> node scripts/legacy-entry.mjs
+
+$ npm --prefix vscode-extension run build
+> svg-phase2-tools@0.1.0 build
+> tsc --noEmit && esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.cjs
+
+
+  dist/extension.cjs  67.2kb
+
+⚡ Done in 4ms
+
+$ npm --prefix vscode-extension test
+> svg-phase2-tools@0.1.0 test
+> tsx --test test/*.test.ts
+
+✔ nested XML, anonymous elements, namespaced tags and UTF-16 source ranges (1.752833ms)
+✔ partial edits clear the outline and the next valid version replaces it (0.189166ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 134.343292

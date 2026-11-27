@@ -41,6 +41,6 @@ npm --prefix vscode-extension test
 - [Phase 2 报告、架构图、设计决策与验收记录](doc/README.md)
 - [VS Code 扩展启动步骤及样例](vscode-extension/README.md)
 - [可回放会话和预期输出](doc/transcript/)
-- [基于 Git 的源码与复杂度统计](docs/metrics/phase2.md)
+- [当前实现的源码与复杂度统计](docs/metrics/4fd835b.md)
 - [Phase 1 项目报告](doc/phase1.md) · [Phase 1 应用 API](doc/API.md)
 - [Phase 2 要求](phase_cli_2.md) · [Phase 1 要求](phase_cli_1.md)

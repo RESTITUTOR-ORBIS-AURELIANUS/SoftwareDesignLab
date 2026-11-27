@@ -1,0 +1,21 @@
+Tested commit  4fd835bd6c622361de766d9cb7091b615fffc3eb
+Run date       2026-11-27 (Asia/Shanghai)
+Environment    macOS 27.2.1 arm64, Node.js v25.8.0, npm 11.11.0
+
+$ npm run verify:sessions
+> svg-editor-lab1@0.1.0 verify:sessions
+> npm run build && node scripts/verify-sessions.mjs
+
+
+> svg-editor-lab1@0.1.0 build
+> tsc -p tsconfig.build.json
+
+
+> svg-editor-lab1@0.1.0 postbuild
+> node scripts/legacy-entry.mjs
+
+cli-1 ✓ final, A/base, B/base
+flowchart ✓ final, A/base, B/base
+cli-box ✓ A/JS, B/JS, A/TS, B/TS
+cli-plugins ✓ A/JS, B/JS, A/TS, B/TS
+box-only ✓ B/box only
