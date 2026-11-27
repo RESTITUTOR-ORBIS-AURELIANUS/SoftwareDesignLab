@@ -8,3 +8,4 @@ coverage/
 !.env.example
 /demo.svg
 /flowchart.svg
+/flowchart-box.svg

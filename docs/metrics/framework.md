@@ -12,55 +12,55 @@
 
 |目标文件|职责（实现的对象或操作）|范围|行数|复杂度|
 |---|---|---|---:|---:|
-|plugins/base/CommandCatalog.ts|CommandCatalog|插件|27|1|
-|plugins/base/commands.ts|BuiltinCommand、BuiltinCommands|插件|68|35|
-|plugins/base/shapes.ts|BasicShapeProvider、registerShapes|插件|33|9|
-|src/application/EditorApi.ts|EditorApi|内核|132|59|
-|src/application/EditorSession.ts|EditorSession|内核|16|5|
-|src/application/commands/AddToCommand.ts|AddToCommand|内核|11|3|
-|src/application/commands/BackCommand.ts|BackCommand|内核|11|3|
-|src/application/commands/CreateCommand.ts|CreateCommand|内核|14|4|
-|src/application/commands/DeleteCommand.ts|DeleteCommand|内核|12|3|
-|src/application/commands/EditCommand.ts|EditCommand|内核|50|13|
-|src/application/commands/FrontCommand.ts|FrontCommand|内核|11|3|
-|src/application/commands/GroupCommand.ts|GroupCommand|内核|11|4|
-|src/application/commands/HistoryManager.ts|HistoryManager|内核|39|11|
-|src/application/commands/MoveCommand.ts|MoveCommand|内核|11|3|
-|src/application/commands/ScaleCommand.ts|ScaleCommand|内核|11|3|
-|src/application/commands/SetCommand.ts|SetCommand|内核|23|8|
-|src/application/commands/UngroupCommand.ts|UngroupCommand|内核|11|3|
-|src/application/ports/DocumentStore.ts|DocumentStore|内核|4|0|
-|src/application/ports/SvgCodec.ts|SvgCodec|内核|7|0|
-|src/application/types.ts|HistoryView、Warning、ApiError、ApiResult、OperationResult、ChangeReceipt、HistoryReceipt、CommandHelp|内核|12|0|
-|src/bootstrap/assembly.ts|installOptional|装配处|3|1|
-|src/bootstrap/base.ts|baseFactory、createEditor|装配处|19|2|
-|src/bootstrap/loader/PluginLoader.ts|Entry、object、validEntry、reason、PluginLoader|装配处|98|60|
-|src/bootstrap/main.ts|组装并启动 CLI|装配处|14|5|
-|src/cli/Arguments.ts|Arguments|内核|14|7|
-|src/cli/CliError.ts|CliError|内核|3|1|
-|src/cli/CommandDispatcher.ts|CommandDispatcher|内核|23|6|
-|src/cli/CreateArguments.ts|CreateArguments|内核|29|14|
-|src/cli/Repl.ts|Repl|内核|18|7|
-|src/cli/TerminalPresenter.ts|TerminalPresenter|内核|41|29|
-|src/cli/Tokenizer.ts|Token、Tokenizer|内核|27|14|
-|src/domain/Circle.ts|Circle|内核|42|12|
-|src/domain/EditorError.ts|EditorError|内核|6|1|
-|src/domain/Ellipse.ts|Ellipse|内核|47|13|
-|src/domain/Group.ts|Group|内核|43|27|
-|src/domain/Guard.ts|Guard|内核|56|31|
-|src/domain/Line.ts|Line|内核|50|12|
-|src/domain/Rect.ts|Rect|内核|47|13|
-|src/domain/Shape.ts|Shape|内核|72|31|
-|src/domain/ShapeFactory.ts|ShapeFactory|内核|54|21|
-|src/domain/SvgDocument.ts|Location、DocumentInfo、DocumentView、SvgDocument|内核|182|81|
-|src/domain/SvgPresentation.ts|SvgPresentation|内核|45|23|
-|src/domain/SvgTransform.ts|SvgTransform|内核|36|16|
-|src/domain/Text.ts|Text|内核|46|16|
-|src/domain/types.ts|Attributes、SvgNode、ShapeView、CreationSchema、CreateShapeInput|内核|28|0|
-|src/extensions/Registry.ts|Registry|内核|19|7|
-|src/extensions/contracts.ts|ShapeProvider、Command、QueryEditor、AttributeHandler、TreeRow、TreeDecorator、Contributions、Category、PluginContext、Plugin、Manifest|内核|39|0|
-|src/extensions/index.ts|公开接口导出|内核|11|0|
-|src/infrastructure/LocalDocumentStore.ts|LocalDocumentStore|内核|27|6|
-|src/infrastructure/XmlSvgCodec.ts|XmlSvgCodec|内核|130|61|
-|vscode-extension/src/Outline.ts|OutlineNode、Outline|VS Code|30|7|
-|vscode-extension/src/extension.ts|SvgBadge、SvgSymbols、activate|VS Code|33|7|
+|plugins/base/CommandCatalog.ts|提供内置命令的语法与帮助|插件|27|1|
+|plugins/base/commands.ts|把内置 CLI 命令绑定到应用用例|插件|68|35|
+|plugins/base/shapes.ts|注册六种基础图形与创建参数|插件|33|9|
+|src/application/EditorApi.ts|串行执行编辑、查询与文件操作|内核|132|59|
+|src/application/EditorSession.ts|管理当前文档和默认保存路径|内核|16|5|
+|src/application/commands/AddToCommand.ts|执行 AddTo 编辑并生成撤销反馈|内核|11|3|
+|src/application/commands/BackCommand.ts|执行 Back 编辑并生成撤销反馈|内核|11|3|
+|src/application/commands/CreateCommand.ts|执行 Create 编辑并生成撤销反馈|内核|14|4|
+|src/application/commands/DeleteCommand.ts|执行 Delete 编辑并生成撤销反馈|内核|12|3|
+|src/application/commands/EditCommand.ts|保存编辑前后快照并在失败时恢复|内核|50|13|
+|src/application/commands/FrontCommand.ts|执行 Front 编辑并生成撤销反馈|内核|11|3|
+|src/application/commands/GroupCommand.ts|执行 Group 编辑并生成撤销反馈|内核|11|4|
+|src/application/commands/HistoryManager.ts|管理撤销栈、重做栈和 IO 屏障|内核|39|11|
+|src/application/commands/MoveCommand.ts|执行 Move 编辑并生成撤销反馈|内核|11|3|
+|src/application/commands/ScaleCommand.ts|执行 Scale 编辑并生成撤销反馈|内核|11|3|
+|src/application/commands/SetCommand.ts|执行 Set 编辑并生成撤销反馈|内核|23|8|
+|src/application/commands/UngroupCommand.ts|执行 Ungroup 编辑并生成撤销反馈|内核|11|3|
+|src/application/ports/DocumentStore.ts|声明应用的文件读写端口|内核|4|0|
+|src/application/ports/SvgCodec.ts|声明文档编解码端口|内核|7|0|
+|src/application/types.ts|声明 API 结果和历史回执|内核|12|0|
+|src/bootstrap/assembly.ts|按顺序静态装配可选插件|装配处|3|1|
+|src/bootstrap/base.ts|创建默认编辑器和基础注册项|装配处|19|2|
+|src/bootstrap/loader/PluginLoader.ts|发现插件、验证清单并提交注册|装配处|98|60|
+|src/bootstrap/main.ts|解析启动选项并运行 REPL|装配处|14|5|
+|src/cli/Arguments.ts|校验 CLI 参数个数和数值|内核|14|7|
+|src/cli/CliError.ts|统一 CLI 输入错误|内核|3|1|
+|src/cli/CommandDispatcher.ts|查找命令并执行|内核|23|6|
+|src/cli/CreateArguments.ts|按图形 schema 解析创建参数|内核|29|14|
+|src/cli/Repl.ts|逐行读取命令并输出结果|内核|18|7|
+|src/cli/TerminalPresenter.ts|生成树、帮助和属性的终端文本|内核|41|29|
+|src/cli/Tokenizer.ts|解析带引号的命令行|内核|27|14|
+|src/domain/Circle.ts|维护 Circle 的几何属性、移动与缩放|内核|42|12|
+|src/domain/EditorError.ts|携带稳定错误码和单行消息|内核|6|1|
+|src/domain/Ellipse.ts|维护 Ellipse 的几何属性、移动与缩放|内核|47|13|
+|src/domain/Group.ts|管理子节点和复合几何操作|内核|43|27|
+|src/domain/Guard.ts|校验领域输入|内核|56|31|
+|src/domain/Line.ts|维护 Line 的几何属性、移动与缩放|内核|50|12|
+|src/domain/Rect.ts|维护 Rect 的几何属性、移动与缩放|内核|47|13|
+|src/domain/Shape.ts|定义图形行为、样式与只读视图|内核|72|31|
+|src/domain/ShapeFactory.ts|依据 provider 构造或还原图形|内核|54|21|
+|src/domain/SvgDocument.ts|维护树结构、顺序与全局 ID 索引|内核|182|81|
+|src/domain/SvgPresentation.ts|解析支持的 SVG 表现属性|内核|45|23|
+|src/domain/SvgTransform.ts|组合与归一化几何变换|内核|36|16|
+|src/domain/Text.ts|维护 Text 的几何属性、移动与缩放|内核|46|16|
+|src/domain/types.ts|声明领域视图和创建参数|内核|28|0|
+|src/extensions/Registry.ts|按类别索引并校验注册项|内核|19|7|
+|src/extensions/contracts.ts|定义扩展点、清单和激活上下文|内核|39|0|
+|src/extensions/index.ts|公开插件 SDK|内核|11|0|
+|src/infrastructure/LocalDocumentStore.ts|解析文件路径并原子替换文件|内核|27|6|
+|src/infrastructure/XmlSvgCodec.ts|在 SVG XML 与文档模型之间转换|内核|130|61|
+|vscode-extension/src/Outline.ts|将 XML 源码映射为带范围的树|VS Code|30|7|
+|vscode-extension/src/extension.ts|向 VS Code 注册装饰和符号提供器|VS Code|33|7|

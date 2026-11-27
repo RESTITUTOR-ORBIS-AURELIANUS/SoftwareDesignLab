@@ -1,0 +1,40 @@
+@startuml
+!pragma layout smetana
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam backgroundColor white
+skinparam componentBackgroundColor #eff6ff
+skinparam componentBorderColor #475569
+skinparam ArrowColor #475569
+top to bottom direction
+
+component "Bootstrap\nmain / createEditor" as boot
+component "Static assembly\ninstallOptional" as assembly
+component "PluginLoader\nconfig / install" as loader
+component "Plugin packages\nbase / stats / dir / shape-box / tree-star" as packs
+component "CLI\nDispatcher / Presenter" as cli
+component "EditorApi\nEditCommand / History" as api
+component "Registry + extension contracts\nShapes / Commands / Attributes / Decorators" as registry
+component "Domain\nSvgDocument / Shape / ShapeFactory" as domain
+component "Infrastructure\nSVG codec / file store" as io
+
+boot --> cli
+boot --> api
+boot --> io
+boot --> assembly
+boot --> loader
+assembly --> packs : static imports
+assembly --> loader : install
+loader ..> packs : dynamic import from config
+loader --> registry : validate and register
+packs --> registry : implement contracts
+packs --> domain : public SDK
+cli --> registry : commands / tree labels
+cli --> api
+api --> registry : attributes / checkpoints
+api --> domain
+io --> domain
+io ..> api : implements ports
+domain --> registry : shape providers
+@enduml
