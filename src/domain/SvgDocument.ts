@@ -71,7 +71,8 @@ export class SvgDocument {
     if (parent) parent.insert(shape, index);
     else this.#children.splice(index ?? this.#children.length, 0, shape);
   }
-  private detach(entry: Location): void {
+  private detach(entry: Location, reordering = false): void {
+    if (!reordering) entry.parent?.assertDetachable(entry.shape);
     if (entry.parent) entry.parent.remove(entry.shape);
     else this.#children.splice(this.#children.indexOf(entry.shape), 1);
   }
@@ -128,6 +129,7 @@ export class SvgDocument {
     const entry = this.location(id);
     const group = entry.shape;
     if (!(group instanceof Group)) throw new EditorError('NOT_A_CONTAINER', `not a container: ${id}`);
+    group.assertUngroupable();
     if (!entry.parent) throw new EditorError('TOP_LEVEL_UNGROUP_FORBIDDEN', `cannot ungroup top-level container: ${id}`);
     this.detach(entry);
     group.children.forEach((child, index) => {
@@ -145,7 +147,7 @@ export class SvgDocument {
   }
   reorder(id: string, front: boolean): void {
     const entry = this.location(id);
-    this.detach(entry);
+    this.detach(entry, true);
     this.insert(entry.shape, entry.parent, front ? this.siblings(entry.parent).length : 0);
     this.rebuildIndex();
   }

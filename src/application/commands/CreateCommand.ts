@@ -9,6 +9,6 @@ export class CreateCommand extends EditCommand {
   protected apply(): string {
     const shape = this.factory.create(this.input);
     this.document.add(shape, this.input.parentId ?? null);
-    return `${shape.label} created${this.input.parentId == null ? '' : ` in g#${this.input.parentId}`}`;
+    return shape.createdMessage(this.input.parentId);
   }
 }

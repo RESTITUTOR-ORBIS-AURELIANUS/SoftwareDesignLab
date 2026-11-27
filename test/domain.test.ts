@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SvgDocument } from '../src/domain/SvgDocument.js';
-import { ShapeFactory } from '../src/domain/ShapeFactory.js';
+import { ShapeFactory } from './baseline.js';
 import { Group } from '../src/domain/Group.js';
 import { Circle } from '../src/domain/Circle.js';
 import { Rect } from '../src/domain/Rect.js';

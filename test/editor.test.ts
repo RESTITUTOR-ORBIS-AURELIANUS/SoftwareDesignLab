@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EditorApi } from '../src/application/EditorApi.js';
+import { EditorApi } from './baseline.js';
 import type { ApiResult, CreateShapeInput } from '../src/application/types.js';
-import { XmlSvgCodec } from '../src/infrastructure/XmlSvgCodec.js';
+import { XmlSvgCodec } from './baseline.js';
 import { MemoryStore } from './MemoryStore.js';
 
 function ok<T>(result: ApiResult<T>): T { assert.equal(result.ok, true, JSON.stringify(result)); return result.data; }

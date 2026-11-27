@@ -5,6 +5,8 @@ import type { Attributes } from './types.js';
 export class Group extends Shape {
   #children: Shape[] = [];
   constructor(id: string) { super(id); }
+  assertDetachable(_child: Shape): void {}
+  assertUngroupable(): void {}
   get type(): string { return 'g'; }
   override get children(): readonly Shape[] { return [...this.#children]; }
   override normalizeTransform(): void { /* The decoder applies the composed transform to each leaf once. */ }

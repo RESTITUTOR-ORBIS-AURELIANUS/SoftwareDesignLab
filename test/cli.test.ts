@@ -7,8 +7,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Tokenizer } from '../src/cli/Tokenizer.js';
 import { CommandDispatcher } from '../src/cli/CommandDispatcher.js';
-import { EditorApi } from '../src/application/EditorApi.js';
-import { XmlSvgCodec } from '../src/infrastructure/XmlSvgCodec.js';
+import { EditorApi } from './baseline.js';
+import { XmlSvgCodec } from './baseline.js';
 import { MemoryStore } from './MemoryStore.js';
 
 const project = fileURLToPath(new URL('../', import.meta.url));

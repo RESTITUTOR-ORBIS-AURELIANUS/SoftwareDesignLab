@@ -1,5 +1,6 @@
 import type { ApiResult, CommandHelp, CreationSchema, DocumentView, ShapeView, Attributes } from '../application/types.js';
 
+import type { TreeDecorator, TreeRow } from '../extensions/contracts.js';
 export class TerminalPresenter {
   singleLine(value: string): string { return value.replace(/\r/g, '\\r').replace(/\n/g, '\\n'); }
   present<T>(result: ApiResult<T>, format?: (data: T) => string[]): string[] {
@@ -7,12 +8,16 @@ export class TerminalPresenter {
     const warnings = result.warnings.map(warning => `warning: ${warning.message}`);
     return [...warnings, ...(format ? format(result.data) : result.message ? [result.message] : [])].map(line => this.singleLine(line));
   }
-  tree(view: DocumentView | ShapeView): string[] {
-    const lines = ['summary' in view ? view.summary : `svg (${view.width}x${view.height})`];
+  tree(view: DocumentView | ShapeView, decorators: readonly TreeDecorator[] = []): string[] {
+    const line = (row: TreeRow) => {
+      const title = 'summary' in row ? row.summary : `svg (${row.width}x${row.height})`;
+      return [title, ...decorators.map(d => d.suffix(row))].filter(Boolean).join(' ');
+    };
+    const lines = [line(view)];
     const visit = (children: readonly ShapeView[], prefix: string): void => {
       children.forEach((child, index) => {
         const last = index === children.length - 1;
-        lines.push(`${prefix}${last ? '└── ' : '├── '}${child.summary}`);
+        lines.push(`${prefix}${last ? '└── ' : '├── '}${line(child)}`);
         visit(child.children, `${prefix}${last ? '    ' : '│   '}`);
       });
     };

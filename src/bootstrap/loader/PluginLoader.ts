@@ -1,0 +1,98 @@
+import { readFile, stat } from 'node:fs/promises';
+import { dirname, resolve, isAbsolute, join } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+import { Registry, categories } from '../../extensions/Registry.js';
+import type { Manifest, Plugin, PluginContext, Category, Contributions } from '../../extensions/contracts.js';
+
+interface Entry { module: string; options?: unknown; enabled?: boolean }
+function object(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+function validEntry(entry: unknown): entry is Entry {
+  return object(entry) && typeof entry.module === 'string' && !!entry.module.trim() &&
+    (entry.enabled === undefined || typeof entry.enabled === 'boolean');
+}
+function reason(error: unknown) { return error instanceof Error ? error.message : String(error); }
+
+export class PluginLoader {
+  constructor(private readonly registry: Registry, private readonly report: (message: string) => void) {}
+
+  async install(manifest: Manifest, plugin: Plugin, options?: unknown) {
+    const staged = new Registry();
+    let duplicate: string | undefined;
+    const ctx: PluginContext = {
+      register: <K extends Category>(category: K, extension: Contributions[K]) => {
+        const name = 'type' in extension ? extension.type : extension.name;
+        if (this.registry.get(category, name) || staged.get(category, name)) {
+          duplicate = category + '/' + name;
+          throw new Error('duplicate registration: ' + duplicate);
+        }
+        staged.register(category, extension);
+      }
+    };
+    try {
+      await plugin.activate(ctx, options);
+      if (duplicate) throw new Error('duplicate registration: ' + duplicate);
+      const declared = manifest.contributes;
+      const actual = Object.fromEntries(categories.map(c => [c, staged.all(c).map(e => 'type' in e ? e.type : e.name).sort()]));
+      const valid = object(declared) && Object.keys(declared).every(c => categories.includes(c as Category)) &&
+        categories.every(c => Array.isArray(declared[c] ?? []) && JSON.stringify([...(declared[c] ?? [])].sort()) === JSON.stringify(actual[c]));
+      if (!valid) {
+        this.report(`error: plugin manifest mismatch: ${manifest.name} (declared: ${JSON.stringify(declared)}, registered: ${JSON.stringify(actual)})`);
+        return;
+      }
+      for (const category of categories)
+        for (const extension of staged.all(category)) this.registry.register(category, extension);
+    } catch (error) {
+      this.report(duplicate ? 'error: duplicate registration: ' + duplicate :
+        `error: plugin failed to activate: ${manifest.name} (${reason(error)})`);
+    }
+  }
+
+  async config(file: string) {
+    let entries: Entry[];
+    try {
+      const config: unknown = JSON.parse(await readFile(file, 'utf8'));
+      if (!object(config) || !Array.isArray(config.plugins) || !config.plugins.every(validEntry)) throw new Error();
+      entries = config.plugins;
+    } catch { this.report('error: invalid plugin config'); return; }
+    const base = dirname(resolve(file));
+    for (const entry of entries) if (entry.enabled !== false) await this.load(base, entry);
+  }
+
+  private async load(base: string, entry: Entry) {
+    const spec = entry.module;
+    let name = spec;
+    try {
+      const require = createRequire(join(base, 'package.json'));
+      let manifestPath: string | undefined;
+      let resolvedEntry: string | undefined;
+      if (spec.startsWith('.') || isAbsolute(spec)) {
+        const target = resolve(base, spec);
+        const info = await stat(target).catch(() => null);
+        if (info) {
+          manifestPath = join(info.isDirectory() ? target : dirname(target), 'package.json');
+          if (!info.isDirectory()) resolvedEntry = target;
+        }
+      } else {
+        // Find the package itself first. An installed package with a broken entry is a load failure.
+        for (const modules of require.resolve.paths(spec) ?? []) {
+          const candidate = join(modules, spec, 'package.json');
+          if ((await stat(candidate).catch(() => null))?.isFile()) { manifestPath = candidate; break; }
+        }
+      }
+      if (!manifestPath) { this.report('error: plugin not found: ' + spec); return; }
+      const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+      name = manifest.name ?? spec;
+      if (!resolvedEntry) {
+        if (import.meta.url.endsWith('.ts') && manifest.source) resolvedEntry = resolve(dirname(manifestPath), manifest.source);
+        else if (spec.startsWith('.') || isAbsolute(spec)) resolvedEntry = resolve(dirname(manifestPath), manifest.main ?? 'index.js');
+        else resolvedEntry = require.resolve(spec);
+      }
+      const module = await import(pathToFileURL(resolvedEntry).href);
+      if (!module.default) { this.report('error: plugin has no default export: ' + spec); return; }
+      await this.install(manifest, module.default, entry.options);
+    } catch (error) { this.report(`error: plugin failed to activate: ${name} (${reason(error)})`); }
+  }
+}

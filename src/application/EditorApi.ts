@@ -1,5 +1,4 @@
 import { EditorSession } from './EditorSession.js';
-import { CommandCatalog } from './CommandCatalog.js';
 import { HistoryManager } from './commands/HistoryManager.js';
 import { EditCommand } from './commands/EditCommand.js';
 import { CreateCommand } from './commands/CreateCommand.js';
@@ -25,7 +24,12 @@ export class EditorApi {
   readonly #session = new EditorSession();
   readonly #history = new HistoryManager();
   #tail: Promise<void> = Promise.resolve();
-  constructor(private readonly store: DocumentStore, private readonly codec: SvgCodec, private readonly factory = new ShapeFactory()) {}
+  constructor(private readonly store: DocumentStore, private readonly codec: SvgCodec, private readonly factory: ShapeFactory) {}
+
+  get extensions() { return this.factory.registry; }
+  private checkpoint(document: SvgDocument) {
+    for (const decorator of this.extensions.all('decorators')) decorator.checkpoint?.(document.view(this.#session.sourcePath));
+  }
 
   // Static metadata, independent of session state; returns copies, never domain objects.
   get creationSchemas(): readonly CreationSchema[] { return this.factory.schemas; }
@@ -48,7 +52,7 @@ export class EditorApi {
     return this.run(() => {
       Guard.keys(input, ['width', 'height']);
       const document = new SvgDocument(input.width, input.height);
-      this.#session.replace(document, null); this.#history.barrier();
+      this.#session.replace(document, null); this.#history.barrier(); this.checkpoint(document);
       return { data: document.info(null), message: `canvas ${document.canvas.width}x${document.canvas.height} created` };
     });
   }
@@ -57,7 +61,7 @@ export class EditorApi {
       Guard.keys(input, ['path'], ['path']); Guard.string(input.path, 'path');
       const file = await this.store.read(input.path);
       const decoded = this.codec.decode(file.contents);
-      this.#session.replace(decoded.document, file.path); this.#history.barrier();
+      this.#session.replace(decoded.document, file.path); this.#history.barrier(); this.checkpoint(decoded.document);
       return { data: decoded.document.info(file.path), warnings: decoded.warnings,
         message: `read ${input.path} (${decoded.document.info(file.path).elementCount} elements)` };
     });
@@ -70,7 +74,7 @@ export class EditorApi {
       if (path === null) throw new EditorError('SAVE_PATH_REQUIRED', "no save path. use 'save <file.svg>' first");
       const contents = this.codec.encode(document);
       const savedPath = await this.store.write(path, contents);
-      this.#session.savedTo(savedPath); this.#history.barrier();
+      this.#session.savedTo(savedPath); this.#history.barrier(); this.checkpoint(document);
       return { data: document.info(this.#session.sourcePath), message: `saved to ${path} (${document.info(this.#session.sourcePath).elementCount} elements)` };
     });
   }
@@ -101,7 +105,7 @@ export class EditorApi {
   deleteShape(input: { id: string }) { return this.edit(input, ['id'], doc => new DeleteCommand(doc, input.id)); }
   moveShape(input: { id: string; dx: number; dy: number }) { return this.edit(input, ['id', 'dx', 'dy'], doc => new MoveCommand(doc, input.id, input.dx, input.dy)); }
   scaleShape(input: { id: string; factor: number }) { return this.edit(input, ['id', 'factor'], doc => new ScaleCommand(doc, input.id, input.factor)); }
-  setAttribute(input: { id: string; attribute: string; value: unknown }) { return this.edit(input, ['id', 'attribute', 'value'], doc => new SetCommand(doc, input.id, input.attribute, input.value)); }
+  setAttribute(input: { id: string; attribute: string; value: unknown }) { return this.edit(input, ['id', 'attribute', 'value'], doc => new SetCommand(doc, input.id, input.attribute, input.value, this.extensions.all('attributes'))); }
   groupShapes(input: { newGroupId: string; ids: string[] }) { return this.edit(input, ['newGroupId', 'ids'], doc => new GroupCommand(doc, input.newGroupId, input.ids)); }
   ungroupShape(input: { id: string }) { return this.edit(input, ['id'], doc => new UngroupCommand(doc, input.id)); }
   addToGroup(input: { groupId: string; id: string }) { return this.edit(input, ['groupId', 'id'], doc => new AddToCommand(doc, input.groupId, input.id)); }
@@ -122,7 +126,7 @@ export class EditorApi {
       return { data: { id: view.id, type: view.type, parentId: view.parentId, attributes: view.attributes, childIds: view.children.map(child => child.id) } };
     });
   }
-  help() { return this.run(() => ({ data: CommandCatalog.list() })); }
+  help() { return this.run(() => ({ data: this.extensions.all('commands').map(({name, syntax, description}) => ({name, syntax, description})) })); }
   undo() { return this.run(() => { void this.#session.document; return this.#history.undo(); }); }
   redo() { return this.run(() => { void this.#session.document; return this.#history.redo(); }); }
 }

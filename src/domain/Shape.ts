@@ -17,6 +17,9 @@ export abstract class Shape {
   protected abstract setGeometry(attribute: string, value: unknown): void;
   protected abstract describeGeometry(): string;
 
+  createdMessage(parent?: string | null): string {
+    return this.label + ' created' + (parent == null ? '' : ' in g#' + parent);
+  }
   get label(): string { return `${this.type}#${this.id}`; }
   get children(): readonly Shape[] { return []; }
 

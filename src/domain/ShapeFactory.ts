@@ -1,42 +1,25 @@
-import { Circle } from './Circle.js';
-import { Ellipse } from './Ellipse.js';
-import { Rect } from './Rect.js';
-import { Line } from './Line.js';
-import { Text } from './Text.js';
-import { Group } from './Group.js';
 import { Shape } from './Shape.js';
 import { Guard } from './Guard.js';
 import { EditorError } from './EditorError.js';
 import { SvgPresentation } from './SvgPresentation.js';
 import type { CreationSchema, CreateShapeInput } from './types.js';
 
-interface Definition extends CreationSchema {
-  create: (id: string, fields: Record<string, unknown>) => Shape;
-}
+import { Registry } from '../extensions/Registry.js';
+import type { ShapeProvider } from '../extensions/contracts.js';
+import type { Group } from './Group.js';
 
-/** The only shape-name dispatch point. CLI and SVG import share its schemas. */
 export class ShapeFactory {
-  readonly #definitions = new Map<string, Definition>([
-    ['rect', { type: 'rect', fields: ['x', 'y', 'width', 'height'], textFields: [], optionalStyle: 'fill',
-      create: (id, p) => new Rect(id, Guard.number(p.x, 'x'), Guard.number(p.y, 'y'), Guard.number(p.width, 'width'), Guard.number(p.height, 'height')) }],
-    ['circle', { type: 'circle', fields: ['cx', 'cy', 'r'], textFields: [], optionalStyle: 'fill',
-      create: (id, p) => new Circle(id, Guard.number(p.cx, 'cx'), Guard.number(p.cy, 'cy'), Guard.number(p.r, 'r')) }],
-    ['ellipse', { type: 'ellipse', fields: ['cx', 'cy', 'rx', 'ry'], textFields: [], optionalStyle: 'fill',
-      create: (id, p) => new Ellipse(id, Guard.number(p.cx, 'cx'), Guard.number(p.cy, 'cy'), Guard.number(p.rx, 'rx'), Guard.number(p.ry, 'ry')) }],
-    ['line', { type: 'line', fields: ['x1', 'y1', 'x2', 'y2'], textFields: [], optionalStyle: 'stroke',
-      create: (id, p) => new Line(id, Guard.number(p.x1, 'x1'), Guard.number(p.y1, 'y1'), Guard.number(p.x2, 'x2'), Guard.number(p.y2, 'y2')) }],
-    ['text', { type: 'text', fields: ['x', 'y', 'text'], textFields: ['text'],
-      create: (id, p) => new Text(id, Guard.number(p.x, 'x'), Guard.number(p.y, 'y'), Guard.string(p.text, 'text', true)) }],
-    ['g', { type: 'g', fields: [], textFields: [], create: id => new Group(id) }],
-  ]);
-
+  constructor(readonly registry: Registry) {}
+  restore(group: Group, kind: string) {
+    return this.registry.get('shapes', kind)?.restoreGroup?.(group) ?? group;
+  }
   get schemas(): readonly CreationSchema[] {
-    return [...this.#definitions.values()].map(({ type, fields, textFields, optionalStyle }) =>
+    return this.registry.all('shapes').map(({ type, fields, textFields, optionalStyle }) =>
       ({ type, fields: [...fields], textFields: [...textFields], optionalStyle }));
   }
 
-  private definition(type: string): Definition {
-    const definition = this.#definitions.get(type);
+  private definition(type: string): ShapeProvider {
+    const definition = this.registry.get('shapes', type);
     if (!definition) throw new EditorError('UNKNOWN_SHAPE_TYPE', `unknown shape type: ${type} (is the plugin loaded?)`);
     return definition;
   }

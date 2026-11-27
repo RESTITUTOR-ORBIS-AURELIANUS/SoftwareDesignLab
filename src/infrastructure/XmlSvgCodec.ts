@@ -15,7 +15,7 @@ import type { Warning } from '../application/types.js';
 /** XML mechanics only. All element-name dispatch remains in ShapeFactory. */
 export class XmlSvgCodec implements SvgCodec {
   static readonly namespace = 'http://www.w3.org/2000/svg';
-  constructor(private readonly factory = new ShapeFactory()) {}
+  constructor(private readonly factory: ShapeFactory) {}
 
   decode(contents: string): { document: SvgDocument; warnings: Warning[] } {
     try { return this.parse(contents); }
@@ -68,6 +68,8 @@ export class XmlSvgCodec implements SvgCodec {
         id = `${type}${sequence}`; usedIds.add(id);
         warnings.push({ code: 'ASSIGNED_ID', message: `assigned id ${id} to unnamed <${type}>` });
       }
+      const kind = type === 'g' ? attributes['data-kind'] : undefined;
+      if (kind !== undefined) delete attributes['data-kind'];
       const shape = this.factory.fromSvg(type, id, attributes, this.directText(element));
       const transform = parentTransform.compose(SvgTransform.parse(attributes.transform));
       const presentation = { ...inherited, ...shape.presentation };
@@ -76,7 +78,7 @@ export class XmlSvgCodec implements SvgCodec {
         if (!(shape instanceof Group)) throw new EditorError('INVALID_SVG', `invalid svg: <${type}> cannot contain elements`);
         shape.insert(build(child, transform, presentation));
       }
-      return shape;
+      return kind && shape instanceof Group ? this.factory.restore(shape, kind) : shape;
     };
     if (this.directText(root).trim()) throw new EditorError('INVALID_SVG', 'invalid svg: unexpected text in root');
     for (const element of this.elements(root)) document.add(build(element, rootTransform, rootPresentation.attributes));
