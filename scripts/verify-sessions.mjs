@@ -46,7 +46,7 @@ async function replay(session, inputPath, outputFile, launches) {
   for (const [name, argv] of launches) {
     await reset(session);
     const output = execFileSync(process.execPath, argv, { cwd, input });
-    assert.deepEqual(output.toString(), expected.toString(), session + ' stdout: ' + name);
+    assert.deepEqual(output, expected, session + ' stdout: ' + name);
     if (outputFile) {
       const svg = await readFile(join(cwd, outputFile));
       if (saved) assert.deepEqual(svg, saved, session + ' SVG: ' + name);

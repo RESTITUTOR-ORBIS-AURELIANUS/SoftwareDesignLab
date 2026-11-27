@@ -23,6 +23,9 @@ test('configuration discovery, options, category validation and atomic activatio
     await fixture('throws',activate(register('partial')+"; throw Error('bad')"));
     await fixture('duplicate',activate(register('unused')+';'+register('first')));
     await fixture('node_modules/last',activate(register('last')),{decorators:['last']});
+    await writeFile(join(dir,'node_modules/last/package.json'), JSON.stringify({
+      name:'last',exports:{import:'./index.mjs'},contributes:{decorators:['last']}
+    }));
     const config = join(dir,'plugins.json');
     await writeFile(config,JSON.stringify({plugins:[{module:'./disabled',enabled:false},
       ...['first','absent','broken','missing','mismatch','throws','duplicate'].map(name=>({module:'./'+name})),{module:'last',options:7}]}));

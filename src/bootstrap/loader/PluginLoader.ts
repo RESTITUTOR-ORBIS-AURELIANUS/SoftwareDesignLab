@@ -1,7 +1,8 @@
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, resolve, isAbsolute, join } from 'node:path';
 import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
+import { resolve as resolveModule } from 'import-meta-resolve';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Registry, categories, extensionName } from '../../extensions/Registry.js';
 import type { Manifest, Plugin, PluginContext, Category, Contributions } from '../../extensions/contracts.js';
 
@@ -88,7 +89,7 @@ export class PluginLoader {
       if (!resolvedEntry) {
         if (import.meta.url.endsWith('.ts') && manifest.source) resolvedEntry = resolve(dirname(manifestPath), manifest.source);
         else if (spec.startsWith('.') || isAbsolute(spec)) resolvedEntry = resolve(dirname(manifestPath), manifest.main ?? 'index.js');
-        else resolvedEntry = require.resolve(spec);
+        else resolvedEntry = fileURLToPath(resolveModule(spec, pathToFileURL(join(base, 'package.json')).href));
       }
       const module = await import(pathToFileURL(resolvedEntry).href);
       if (!module.default) { this.report('error: plugin has no default export: ' + spec); return; }

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { DirCommand } from '../plugins/dir/index.js';
 import star from '../plugins/tree-star/index.js';
 import box from '../plugins/shape-box/index.js';
 import { createEditor } from '../src/bootstrap/base.js';
@@ -44,4 +45,23 @@ test('decorators compose in registration order, and a read-only command leaves d
     assert.deepEqual(await cli.execute('tree b'), before);
     await cli.execute('save f'); assert.equal((await cli.execute('tree b'))[0],'g#b (box)');
   }
+});
+
+test('successful and failed dir preserve dirty labels and a pending redo', async () => {
+  const api = createEditor(new MemoryStore());
+  const reader = {path:'/test', entries:async () => []};
+  star.activate(api.extensions);
+  api.extensions.register('commands', new DirCommand(reader));
+  const cli = new CommandDispatcher(api);
+  for (const line of ['init','create rect r 0 0 10 20','save drawing','move r 1 0','move r 2 0','undo'])
+    assert.doesNotMatch((await cli.execute(line))[0]!,/^error:/);
+  const tree = await cli.execute('tree');
+  assert.ok(tree.every(line => line.endsWith(' *')));
+  const state = await api.getTree();
+  assert.deepEqual(await cli.execute('dir'),['(empty directory)']);
+  reader.entries = async () => { throw Error('unavailable'); };
+  assert.deepEqual(await cli.execute('dir'),['error: cannot read directory: /test']);
+  assert.deepEqual(await cli.execute('tree'),tree);
+  assert.deepEqual(await api.getTree(),state);
+  assert.match((await cli.execute('redo'))[0]!,/moved/);
 });
