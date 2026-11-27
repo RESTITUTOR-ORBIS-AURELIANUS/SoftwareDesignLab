@@ -1,0 +1,11 @@
+{
+  "name": "@svgframe/plugin-stats",
+  "type": "module",
+  "source": "index.ts",
+  "main": "../../dist/plugins/stats/index.js",
+  "contributes": {
+    "commands": [
+      "stats"
+    ]
+  }
+}
